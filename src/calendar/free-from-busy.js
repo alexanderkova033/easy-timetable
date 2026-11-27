@@ -14,7 +14,13 @@ import { planDayISOForWeekdayIndex } from "../week-plan/plan-week.js";
 
 const STEP = 5;
 export const DEFAULT_WINDOW = Object.freeze({ start: 8 * 60, end: 22 * 60 });
-export const DEFAULT_MIN_GAP = 15;
+export const DEFAULT_WEEKEND_WINDOW = Object.freeze({ start: 10 * 60, end: 22 * 60 });
+/** Design (calendar.md): minimum gap is a chip setting, 15 / 30 / 45 / 60, default 30. */
+export const MIN_GAP_CHOICES = Object.freeze([15, 30, 45, 60]);
+export const DEFAULT_MIN_GAP = 30;
+/** Design: "room around events", 0 / 10 / 15 minutes taken off both sides of each busy block, default 10. */
+export const ROOM_CHOICES = Object.freeze([0, 10, 15]);
+export const DEFAULT_ROOM = 10;
 
 /**
  * One Google Calendar event (API v3 shape) → { startMs, endMs, allDay } or null when it doesn't block time.
@@ -77,8 +83,9 @@ export function mergeIntervals(list) {
  * Free gaps of one day, in the app's gap shape.
  * @returns {Array<{ id: string, startMinutes: number, endMinutes: number, start: string, end: string, duration: number, source: "calendar" }>}
  */
-export function freeGapsForDay(busy, dayISO, { window = DEFAULT_WINDOW, minGap = DEFAULT_MIN_GAP, allDayBlocks = false } = {}) {
-  const blocked = mergeIntervals(busyMinutesForDay(busy, dayISO, { allDayBlocks }));
+export function freeGapsForDay(busy, dayISO, { window = DEFAULT_WINDOW, minGap = DEFAULT_MIN_GAP, allDayBlocks = false, room = 0 } = {}) {
+  const padded = busyMinutesForDay(busy, dayISO, { allDayBlocks }).map((b) => ({ start: Math.max(0, b.start - room), end: Math.min(1440, b.end + room) }));
+  const blocked = mergeIntervals(padded);
   const gaps = [];
   let cursor = window.start;
   const push = (from, to) => {
@@ -113,5 +120,35 @@ export function weekGapsFromEvents(googleEvents, planMondayISO, opts = {}) {
  * Free/Busy already leaves out "free" and declined events.
  */
 export function weekGapsFromBusy(busy, planMondayISO, opts = {}) {
-  return Array.from({ length: 7 }, (_, dayIdx) => freeGapsForDay(busy, planDayISOForWeekdayIndex(planMondayISO, dayIdx), opts));
+  const { weekendWindow = null, ...dayOpts } = opts;
+  return Array.from({ length: 7 }, (_, dayIdx) => {
+    const window = dayIdx >= 5 && weekendWindow ? weekendWindow : dayOpts.window;
+    return freeGapsForDay(busy, planDayISOForWeekdayIndex(planMondayISO, dayIdx), { ...dayOpts, ...(window ? { window } : {}) });
+  });
+}
+
+/**
+ * The calendar settings a timetable stores, with Design's defaults (calendar.md):
+ * day window 08:00–22:00; weekends optionally their own window (default 10:00–22:00);
+ * minimum gap 30 (15/30/45/60); room around events 10 (0/10/15); all-day events don't block.
+ */
+export function normalizeCalendarSettings(raw) {
+  const win = (w, d) => {
+    const s = Math.round(Number(w?.start)), e = Math.round(Number(w?.end));
+    return Number.isFinite(s) && Number.isFinite(e) && s >= 0 && e <= 1440 && e - s >= 30 ? { start: s - (s % 5), end: e - (e % 5) } : { ...d };
+  };
+  return {
+    window: win(raw?.window, DEFAULT_WINDOW),
+    weekendOwnWindow: raw?.weekendOwnWindow === true,
+    weekendWindow: win(raw?.weekendWindow, DEFAULT_WEEKEND_WINDOW),
+    minGap: MIN_GAP_CHOICES.includes(raw?.minGap) ? raw.minGap : DEFAULT_MIN_GAP,
+    room: ROOM_CHOICES.includes(raw?.room) ? raw.room : DEFAULT_ROOM,
+    allDayBlocks: raw?.allDayBlocks === true,
+  };
+}
+
+/** Settings → the options weekGapsFromBusy takes. */
+export function gapOptionsFrom(settings) {
+  const s = normalizeCalendarSettings(settings);
+  return { window: s.window, weekendWindow: s.weekendOwnWindow ? s.weekendWindow : null, minGap: s.minGap, room: s.room, allDayBlocks: s.allDayBlocks };
 }

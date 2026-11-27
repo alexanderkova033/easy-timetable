@@ -38,16 +38,20 @@ function hhmm(minutes) {
 }
 
 function payload({ id, summary, description, dayISO, startMinutes, endMinutes, timeZone, transparent, colorId, kind, key }) {
+  const start = `${dayISO}T${hhmm(startMinutes)}`;
+  const end = `${dayISO}T${hhmm(endMinutes)}`;
   return {
     id,
     summary,
     description,
-    start: { dateTime: `${dayISO}T${hhmm(startMinutes)}`, timeZone },
-    end: { dateTime: `${dayISO}T${hhmm(endMinutes)}`, timeZone },
+    start: { dateTime: start, timeZone },
+    end: { dateTime: end, timeZone },
     transparency: transparent ? "transparent" : "opaque",
     colorId,
     reminders: { useDefault: false, overrides: [] },
-    extendedProperties: { private: { [MARKER]: "1", kind, key } },
+    // wStart / wEnd / wTitle record what we wrote, so a later read can tell whether the owner moved or
+    // renamed the event in Google (calendar.md §6). They travel with the event, so this works on any device.
+    extendedProperties: { private: { [MARKER]: "1", kind, key, wStart: start, wEnd: end, wTitle: summary } },
   };
 }
 
@@ -106,22 +110,64 @@ function wallClock(dt) {
   return String(dt ?? "").slice(0, 19);
 }
 
+function minutesOf(dt) {
+  const m = /T(\d{2}):(\d{2})/.exec(String(dt ?? ""));
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+}
+
+/**
+ * What the owner changed in Google since we wrote (calendar.md §6).
+ * - moved: start or end differs from what we wrote → pinned: the plan keeps the owner's time and never rewrites it.
+ * - renamed: the title differs → Google's title is kept.
+ * - deleted: an event we wrote (writtenIds) is gone → counts as removed, never put back.
+ * @param {Array<object>} existing         our calendar's live events (listOurEvents)
+ * @param {{ writtenIds?: Iterable<string> }} [opts]   ids we wrote and haven't removed ourselves (kept by the caller)
+ */
+export function ownerChanges(existing, { writtenIds = [] } = {}) {
+  const ours = existing.filter((e) => e?.extendedProperties?.private?.[MARKER] === "1" && e.status !== "cancelled");
+  const moved = [];
+  const renamed = [];
+  for (const e of ours) {
+    const p = e.extendedProperties.private;
+    const start = wallClock(e.start?.dateTime);
+    const end = wallClock(e.end?.dateTime);
+    if (p.wStart && p.wEnd && (start !== p.wStart || end !== p.wEnd)) {
+      moved.push({ id: e.id, kind: p.kind, key: p.key, dayISO: start.slice(0, 10), startMinutes: minutesOf(start), endMinutes: minutesOf(end), summary: e.summary });
+    }
+    if (p.wTitle != null && e.summary !== p.wTitle) renamed.push({ id: e.id, title: e.summary });
+  }
+  const live = new Set(ours.map((e) => e.id));
+  const deleted = [...writtenIds].filter((id) => !live.has(id));
+  return { moved, renamed, deleted };
+}
+
 /**
  * What to send so the calendar matches the plan, for the days being written.
  * Only events carrying our marker are ever updated or deleted; the owner's own events are never touched,
- * even inside the "Easy Timetable" calendar.
+ * even inside the "Easy Timetable" calendar. With `changes` from ownerChanges(): moved (pinned) events are
+ * left exactly as they are, deleted ones aren't created again, and renamed ones keep Google's title.
  * @param {Array<object>} existing   events currently in the Easy Timetable calendar for those days
  * @param {Array<object>} desired    from eventsForWeek
  * @param {Set<string>} [days]       ISO days being written; ours on other days are left alone
- * @returns {{ create: object[], update: object[], remove: object[], unchanged: number }}
+ * @param {ReturnType<typeof ownerChanges>} [changes]
+ * @returns {{ create: object[], update: object[], remove: object[], unchanged: number, pinned: number, skippedDeleted: number }}
  */
-export function diffEvents(existing, desired, days = null) {
+export function diffEvents(existing, desired, days = null, changes = null) {
   const ours = existing.filter((e) => e?.extendedProperties?.private?.[MARKER] === "1" && e.status !== "cancelled");
   const byId = new Map(ours.map((e) => [e.id, e]));
+  const pinnedIds = new Set((changes?.moved ?? []).map((m) => m.id));
+  const deletedIds = new Set(changes?.deleted ?? []);
+  const renamedTo = new Map((changes?.renamed ?? []).map((r) => [r.id, r.title]));
   const create = [];
   const update = [];
   let unchanged = 0;
-  for (const d of desired) {
+  let pinned = 0;
+  let skippedDeleted = 0;
+  for (const p of pinnedIds) if (byId.delete(p)) pinned += 1;
+  for (const d0 of desired) {
+    if (pinnedIds.has(d0.id)) continue;
+    if (deletedIds.has(d0.id)) { skippedDeleted += 1; continue; }
+    const d = renamedTo.has(d0.id) ? { ...d0, summary: renamedTo.get(d0.id) } : d0;
     const cur = byId.get(d.id);
     if (!cur) { create.push(d); continue; }
     byId.delete(d.id);
@@ -130,5 +176,5 @@ export function diffEvents(existing, desired, days = null) {
     else update.push(d);
   }
   const remove = [...byId.values()].filter((e) => !days || days.has(wallClock(e.start?.dateTime).slice(0, 10) || e.start?.date));
-  return { create, update, remove, unchanged };
+  return { create, update, remove, unchanged, pinned, skippedDeleted };
 }

@@ -166,19 +166,25 @@ export function createCalendarApi({ getToken, fetchImpl = globalThis.fetch.bind(
     /**
      * Makes the app calendar match `desired` for the given days.
      * An id we used before and later deleted can't be inserted again (409), so that case revives it with an update.
-     * @returns {{ created: number, updated: number, removed: number, unchanged: number, failed: Array<{ id: string, error: string }> }}
+     * `changes` (from ownerChanges) keeps what the owner moved, deleted or renamed in Google.
+     * `writtenIds` in the result is what the caller should remember for the next ownerChanges().
+     * @returns {{ created: number, updated: number, removed: number, unchanged: number, pinned: number, skippedDeleted: number, failed: Array<{ id: string, error: string }>, writtenIds: string[] }}
      */
-    async writeWeek({ calendarId, desired, existing, days }) {
-      const diff = diffEvents(existing, desired, days);
-      const result = { created: 0, updated: 0, removed: 0, unchanged: diff.unchanged, failed: [] };
+    async writeWeek({ calendarId, desired, existing, days, changes = null, writtenIds = [] }) {
+      const diff = diffEvents(existing, desired, days, changes);
+      const result = { created: 0, updated: 0, removed: 0, unchanged: diff.unchanged, pinned: diff.pinned, skippedDeleted: diff.skippedDeleted, failed: [], writtenIds: [] };
+      const ids = new Set(writtenIds);
+      for (const d of changes?.deleted ?? []) ids.delete(d); // the owner deleted it: forget it, never recreate
+      for (const ev of existing) if (ev?.extendedProperties?.private?.[MARKER] === "1" && ev.status !== "cancelled") ids.add(ev.id);
       const cal = `/calendars/${encodeURIComponent(calendarId)}/events`;
       for (const ev of diff.create) {
         try {
           await call("POST", cal, { body: ev });
           result.created += 1;
+          ids.add(ev.id);
         } catch (e) {
           if (e instanceof CalendarApiError && e.status === 409) {
-            try { await call("PUT", `${cal}/${ev.id}`, { body: { ...ev, status: "confirmed" } }); result.created += 1; continue; }
+            try { await call("PUT", `${cal}/${ev.id}`, { body: { ...ev, status: "confirmed" } }); result.created += 1; ids.add(ev.id); continue; }
             catch (e2) { result.failed.push({ id: ev.id, error: e2.message }); continue; }
           }
           result.failed.push({ id: ev.id, error: e.message });
@@ -189,12 +195,13 @@ export function createCalendarApi({ getToken, fetchImpl = globalThis.fetch.bind(
         catch (e) { result.failed.push({ id: ev.id, error: e.message }); }
       }
       for (const ev of diff.remove) {
-        try { await call("DELETE", `${cal}/${ev.id}`); result.removed += 1; }
+        try { await call("DELETE", `${cal}/${ev.id}`); result.removed += 1; ids.delete(ev.id); }
         catch (e) {
-          if (e instanceof CalendarApiError && e.status === 410) { result.removed += 1; continue; } // already gone
+          if (e instanceof CalendarApiError && e.status === 410) { result.removed += 1; ids.delete(ev.id); continue; } // already gone
           result.failed.push({ id: ev.id, error: e.message });
         }
       }
+      result.writtenIds = [...ids];
       return result;
     },
   };

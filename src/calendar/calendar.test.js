@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { normalizeGoogleEvent, freeGapsForDay, weekGapsFromEvents, mergeIntervals, busyMinutesForDay } from "./free-from-busy.js";
-import { eventIdFor, eventsForWeek, diffEvents, MARKER } from "./plan-to-events.js";
+import { normalizeGoogleEvent, freeGapsForDay, weekGapsFromEvents, weekGapsFromBusy, mergeIntervals, busyMinutesForDay, normalizeCalendarSettings, gapOptionsFrom } from "./free-from-busy.js";
+import { eventIdFor, eventsForWeek, diffEvents, ownerChanges, MARKER } from "./plan-to-events.js";
 import { computeWeekPreviews } from "../week-plan/week-plan.js";
 
 // Local wall-clock times, so tests pass in any time zone.
@@ -144,5 +144,78 @@ describe("diff against the calendar", () => {
     const d = diffEvents(existing, desired, new Set(["2026-11-30"]));
     expect(d.create.map((e) => e.id)).toEqual(["eta", "etb"]);
     expect(d.remove).toEqual([]);
+  });
+});
+
+describe("calendar settings (calendar.md defaults)", () => {
+  it("leaves room around events", () => {
+    const gaps = freeGapsForDay(busy(ev(DAY, 12, 0, 13, 0)), DAY, { room: 10, minGap: 30 });
+    expect(spans(gaps)).toEqual(["08:00-11:50", "13:10-22:00"]);
+  });
+
+  it("weekends can have their own window", () => {
+    const week = weekGapsFromBusy([], "2026-11-30", { window: { start: 480, end: 1320 }, weekendWindow: { start: 600, end: 1320 } });
+    expect(spans(week[4])).toEqual(["08:00-22:00"]); // Friday
+    expect(spans(week[5])).toEqual(["10:00-22:00"]); // Saturday
+    expect(spans(week[6])).toEqual(["10:00-22:00"]);
+  });
+
+  it("normalizes settings to Design's choices and defaults", () => {
+    expect(normalizeCalendarSettings(undefined)).toEqual({
+      window: { start: 480, end: 1320 }, weekendOwnWindow: false, weekendWindow: { start: 600, end: 1320 }, minGap: 30, room: 10, allDayBlocks: false,
+    });
+    expect(normalizeCalendarSettings({ minGap: 20, room: 5, window: { start: 900, end: 910 } })).toMatchObject({ minGap: 30, room: 10, window: { start: 480, end: 1320 } });
+    expect(gapOptionsFrom({ weekendOwnWindow: true, minGap: 45, room: 0 })).toEqual({
+      window: { start: 480, end: 1320 }, weekendWindow: { start: 600, end: 1320 }, minGap: 45, room: 0, allDayBlocks: false,
+    });
+    expect(gapOptionsFrom({}).weekendWindow).toBeNull();
+  });
+});
+
+describe("what the owner changed in Google (calendar.md §6)", () => {
+  const MON = "2026-11-30";
+  const gapsByDay = Array.from({ length: 7 }, (_, i) => (i === 0 ? [{ id: 1, startMinutes: 540, endMinutes: 720, start: "09:00", end: "12:00", duration: 180 }] : []));
+  const tasks = [{ id: 1, name: "Gym", min: 60, max: 60 }, { id: 2, name: "Read", min: 30, max: 30 }];
+  const w = computeWeekPreviews({ gapsByDay, tasks, generationStyle: "compact", keepBuffer: false, planWeekMondayISO: MON, weekStartsOn: 1 });
+  const desired = eventsForWeek({ timetableId: "p1", planMondayISO: MON, orderedDayIndices: w.orderedDayIndices, previewsByDay: w.previewsByDay, timeZone: "UTC" });
+  // What Google returns for an event we wrote: the same fields, with an offset on the times.
+  const asGoogle = (e, patch = {}) => ({ ...e, start: { dateTime: `${e.start.dateTime}+00:00` }, end: { dateTime: `${e.end.dateTime}+00:00` }, ...patch });
+  const [gym, read] = desired;
+
+  it("records what we wrote on each event", () => {
+    expect(gym.extendedProperties.private).toMatchObject({ wStart: "2026-11-30T09:00:00", wEnd: "2026-11-30T10:00:00", wTitle: "Gym" });
+  });
+
+  it("nothing changed → nothing reported, and the diff is all unchanged", () => {
+    const existing = [asGoogle(gym), asGoogle(read)];
+    const changes = ownerChanges(existing, { writtenIds: [gym.id, read.id] });
+    expect(changes).toEqual({ moved: [], renamed: [], deleted: [] });
+    expect(diffEvents(existing, desired, new Set([MON]), changes)).toMatchObject({ create: [], update: [], remove: [], unchanged: 2 });
+  });
+
+  it("a moved event is pinned: never updated or removed, even if the plan wants it elsewhere", () => {
+    const existing = [asGoogle(gym, { start: { dateTime: "2026-11-30T18:00:00+00:00" }, end: { dateTime: "2026-11-30T19:00:00+00:00" } }), asGoogle(read)];
+    const changes = ownerChanges(existing, { writtenIds: [gym.id, read.id] });
+    expect(changes.moved).toEqual([{ id: gym.id, kind: "task", key: gym.extendedProperties.private.key, dayISO: MON, startMinutes: 1080, endMinutes: 1140, summary: "Gym" }]);
+    const d = diffEvents(existing, desired, new Set([MON]), changes);
+    expect(d).toMatchObject({ create: [], update: [], remove: [], pinned: 1, unchanged: 1 });
+  });
+
+  it("a deleted event isn't put back", () => {
+    const changes = ownerChanges([asGoogle(read)], { writtenIds: [gym.id, read.id] });
+    expect(changes.deleted).toEqual([gym.id]);
+    const d = diffEvents([asGoogle(read)], desired, new Set([MON]), changes);
+    expect(d).toMatchObject({ create: [], skippedDeleted: 1, unchanged: 1 });
+  });
+
+  it("a renamed event keeps Google's title, also when its time is updated", () => {
+    const existing = [asGoogle(gym, { summary: "Gym with Sam" }), asGoogle(read)];
+    const changes = ownerChanges(existing, { writtenIds: [gym.id, read.id] });
+    expect(changes.renamed).toEqual([{ id: gym.id, title: "Gym with Sam" }]);
+    expect(diffEvents(existing, desired, new Set([MON]), changes)).toMatchObject({ update: [], unchanged: 2 });
+    const later = desired.map((e) => (e.id === gym.id ? { ...e, start: { dateTime: "2026-11-30T09:30:00" }, end: { dateTime: "2026-11-30T10:30:00" } } : e));
+    const d = diffEvents(existing, later, new Set([MON]), changes);
+    expect(d.update).toHaveLength(1);
+    expect(d.update[0].summary).toBe("Gym with Sam");
   });
 });

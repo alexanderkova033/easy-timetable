@@ -133,7 +133,8 @@ describe("Calendar API", () => {
       "DELETE /calendars/c1/events/etgone": () => [410, { error: { message: "gone" } }],
     });
     const r = await cal.writeWeek({ calendarId: "c1", desired, existing, days: new Set(["2026-12-01"]) });
-    expect(r).toEqual({ created: 2, updated: 1, removed: 2, unchanged: 0, failed: [{ id: "etbad", error: "bad event" }] });
+    expect(r).toMatchObject({ created: 2, updated: 1, removed: 2, unchanged: 0, pinned: 0, skippedDeleted: 0, failed: [{ id: "etbad", error: "bad event" }] });
+    expect(r.writtenIds.sort()).toEqual(["etchg", "etnew", "etreused"]);
     expect(f.log.find((l) => l.key === "PUT /calendars/c1/events/etreused").body.status).toBe("confirmed");
   });
 
