@@ -7,16 +7,54 @@ import { normalizeSurpriseRecord } from "./surprise/surprise.js";
 
 const APP_VERSION = 3;
 
+/**
+ * The 7 backdrops copied from Easy Writing (src/ui/backgrounds.css). `bg` and `surface` only
+ * paint the swatches in the Look panel; the real palette lives in the CSS.
+ */
 export const BACKGROUND_OPTIONS = [
-  { id: "studio", label: "Studio editorial (light)" },
-  { id: "verdant", label: "Verdant grove" },
-  { id: "aurora", label: "Aurora mesh" },
-  { id: "midnight", label: "Midnight stars" },
-  { id: "paper", label: "Notebook (light)" },
-  { id: "ocean", label: "Ocean waves" },
-  { id: "dots", label: "Neon dots" },
-  { id: "minimal", label: "Carbon weave" },
+  { id: "dark", label: "Dark", scheme: "dark", bg: "#121212", surface: "#1c1c1c",
+    blurb: "Flat charcoal workspace with slow ambient colour drift." },
+  { id: "nebula", label: "Galactic arch", scheme: "dark", bg: "#0a0e1a", surface: "#14182a",
+    blurb: "Milky Way overhead, a planet's crescent rim along the horizon." },
+  { id: "glasshouse", label: "Glasshouse", scheme: "dark", bg: "#161a20", surface: "#1f242c",
+    blurb: "Refracted prism light through cool grey panels, etched glass crescent." },
+  { id: "velvet", label: "Velvet hour", scheme: "dark", bg: "#181020", surface: "#241a32",
+    blurb: "Plum-to-violet dusk, soft bokeh, a warm gold crescent overhead." },
+  { id: "linen", label: "Linen", scheme: "light", bg: "#ede6d4", surface: "#f5f0e0",
+    blurb: "Woven cream textile with a soft tonal crescent stitched in." },
+  { id: "apricotfog", label: "Apricot fog", scheme: "light", bg: "#ece1d6", surface: "#f3eae0",
+    blurb: "Peach mist over deep teal, a setting crescent low through the haze." },
+  { id: "inkwell", label: "Inkwell", scheme: "light", bg: "#ede7d8", surface: "#f4eee0",
+    blurb: "Sumi-e crescent brushed across warm cream paper with a vermilion seal." },
 ];
+
+/** Backgrounds from before task 6 → the new backdrop (design/a-build.md, "Old saves"). */
+export const LEGACY_BACKGROUND_MAP = {
+  studio: "linen",
+  paper: "linen",
+  midnight: "nebula",
+  aurora: "dark",
+  verdant: "dark",
+  ocean: "dark",
+  dots: "dark",
+  minimal: "dark",
+};
+
+/**
+ * A saved background id → a current id, or null when there is no usable choice,
+ * which means "follow the device" (see resolveBackgroundId).
+ * Keep in sync with the pre-paint script in index.html.
+ */
+export function migrateBackgroundId(id) {
+  if (typeof id !== "string") return null;
+  if (BACKGROUND_OPTIONS.some(b => b.id === id)) return id;
+  return LEGACY_BACKGROUND_MAP[id] ?? null;
+}
+
+/** The backdrop to paint: the saved choice, else Dark or Linen by the device's colour scheme. */
+export function resolveBackgroundId(id, prefersDark) {
+  return migrateBackgroundId(id) ?? (prefersDark ? "dark" : "linen");
+}
 
 export const FONT_SCALES = [
   { id: "sm", label: "Smaller text" },
@@ -72,10 +110,9 @@ export function migrateToAppState(raw) {
   return sanitizeAppState({
     version: APP_VERSION,
     weekStartsOn: 1,
-    backgroundId: "studio",
+    backgroundId: null,
     fontScale: "md",
     reduceMotion: false,
-    accentMotion: true,
     calendarCompact: false,
     activeProfileId: prof.id,
     profiles: [prof],
@@ -128,10 +165,11 @@ function sanitizeAppState(s) {
     version: APP_VERSION,
     weekStartsOn: s.weekStartsOn === 0 ? 0 : 1,
     planWeekMonday: normalizePlanWeekMondayISO(s.planWeekMonday) ?? mondayISOFOrCurrentWeek(),
-    backgroundId: BACKGROUND_OPTIONS.some((b) => b.id === s.backgroundId) ? s.backgroundId : "studio",
+    // null = no choice yet: follow the device's light/dark setting.
+    // The old "Flashy UI" key (accentMotion) is dropped here (Design review item 17).
+    backgroundId: migrateBackgroundId(s.backgroundId),
     fontScale: FONT_SCALES.some((f) => f.id === s.fontScale) ? s.fontScale : "md",
     reduceMotion: !!s.reduceMotion,
-    accentMotion: s.accentMotion !== false,
     calendarCompact: !!s.calendarCompact,
     activeProfileId,
     profiles,
@@ -152,10 +190,9 @@ export function loadAppState() {
       return sanitizeAppState({
         version: APP_VERSION,
         weekStartsOn: 1,
-        backgroundId: "studio",
+        backgroundId: null,
         fontScale: "md",
         reduceMotion: false,
-        accentMotion: true,
         activeProfileId: "",
         profiles: [defaultProfile()],
       });
