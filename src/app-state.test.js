@@ -83,13 +83,27 @@ describe("backgrounds", () => {
     expect(migrateBackgroundId(42)).toBeNull();
   });
 
-  it("defaults to Linen on a light device and Dark on a dark one", () => {
-    expect(resolveBackgroundId(null, false)).toBe("linen");
-    expect(resolveBackgroundId(null, true)).toBe("dark");
-    expect(resolveBackgroundId("bogus", true)).toBe("dark");
-    // A saved choice wins over the device setting.
-    expect(resolveBackgroundId("inkwell", true)).toBe("inkwell");
-    expect(resolveBackgroundId("midnight", false)).toBe("night");
+  it("starts on Studio, which follows the device, until another background is picked", () => {
+    expect(resolveBackgroundId(null)).toBe("default");
+    expect(resolveBackgroundId(undefined)).toBe("default");
+    expect(resolveBackgroundId("bogus")).toBe("default");
+    expect(BACKGROUND_OPTIONS.find(b => b.id === "default").scheme).toBe("auto");
+    // A saved choice wins, and a fixed backdrop no longer follows the device.
+    expect(resolveBackgroundId("inkwell")).toBe("inkwell");
+    expect(BACKGROUND_OPTIONS.find(b => b.id === "inkwell").scheme).toBe("light");
+    expect(resolveBackgroundId("midnight")).toBe("night");
+  });
+
+  it("orders each group dark → light, at most 6, so a row of 6 never leaves one alone", () => {
+    const rank = { dark: 0, auto: 1, light: 2 };
+    for (const g of BACKGROUND_GROUPS) {
+      const members = BACKGROUND_OPTIONS.filter(b => b.group === g.id);
+      expect(members.length).toBeGreaterThan(1);
+      expect(members.length).toBeLessThanOrEqual(6);
+      expect(members.length % 6 === 1).toBe(false);
+      const ranks = members.map(b => rank[b.scheme]);
+      expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
+    }
   });
 
   it("migrates the background in an old v3 save and drops Flashy UI", () => {

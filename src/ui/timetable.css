@@ -274,16 +274,19 @@ details[open] > .icon-btn { background: var(--line-2); }
   padding: 12px;
 }
 
+/* Look: Background, Text size, Calm motion (Design 7b moved the week settings out) */
 .look-panel {
-  width: 332px;
-  display: grid;
+  width: 372px;
+  display: flex;
+  flex-direction: column;
   gap: 12px;
-  /* 22 backdrops: the panel scrolls inside the window rather than running off it */
   max-height: calc(100vh - 90px);
   max-height: calc(100dvh - 90px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
 }
+.look-panel > .look-row { flex: none; }
+/* the swatch grid is the part that scrolls when space is short */
+.look-panel > .look-bg { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.look-bg .swatches { overflow-y: auto; overscroll-behavior: contain; min-height: 0; padding: 2px; margin: -2px; }
 
 .look-row { display: grid; gap: 6px; }
 .look-inline {
@@ -295,13 +298,15 @@ details[open] > .icon-btn { background: var(--line-2); }
 .swatches { display: grid; gap: 10px; }
 .swatch-group { display: grid; gap: 4px; }
 .swatch-title { font-size: 0.8rem; color: var(--muted); }
-.swatch-row { display: flex; gap: 6px; flex-wrap: wrap; }
+/* 6 to a row; every group has at most 6, so none leaves one swatch alone */
+.swatch-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
 
 .swatch {
   display: grid;
   justify-items: center;
+  align-content: start;
   gap: 3px;
-  width: 54px;
+  min-width: 0;
   padding: 3px 0 2px;
   border: 0;
   background: none;
@@ -309,14 +314,23 @@ details[open] > .icon-btn { background: var(--line-2); }
   border-radius: var(--r-sm);
 }
 .swatch-chip {
-  width: 40px;
-  height: 28px;
+  position: relative;
+  width: 48px;
+  height: 30px;
+  overflow: hidden;
   border-radius: 5px;
   border: 1px solid var(--line);
-  /* its own --bg with a --surface corner (a-build.md, Look panel) */
-  background:
-    linear-gradient(135deg, transparent 55%, var(--sw-surface) 55%),
-    var(--sw-bg);
+}
+/* A 960 × 600 scene of the backdrop's real art, scaled into the 48 × 30 chip (swatch-art.js) */
+.swatch-scene {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 960px;
+  height: 600px;
+  transform: scale(0.05);
+  transform-origin: 0 0;
+  pointer-events: none;
 }
 .swatch.active .swatch-chip {
   outline: 2px solid var(--theme-accent);
@@ -1127,6 +1141,8 @@ input[type="checkbox"]:not(.switch):checked {
   margin-bottom: 10px;
 }
 .card .weekhead h3 { margin: 0; }
+.week-nav { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.week-nav .arw { width: 28px; height: 28px; font-size: 1.05rem; line-height: 1; }
 
 .legend {
   display: flex;
@@ -1356,7 +1372,18 @@ html[data-workshop-bg] .dh.today .dh-btn b { text-decoration: underline 2px var(
   .icons { order: 6; }
   .top .pop { position: static; }
   .top .pop-panel { left: -1px; right: -1px; width: auto; }
-  .look-panel { max-height: calc(100dvh - 130px); }
+  /* Phone: the Look panel is a bottom sheet, at most 75vh; the swatch grid scrolls (Design 7b) */
+  .top .look-panel {
+    position: fixed;
+    top: auto;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    width: auto;
+    max-height: 75vh;
+    max-height: 75dvh;
+    z-index: 45;
+  }
 
   .panel { padding: 0 12px 16px; }
   .steps { margin: 0 -12px 16px; padding: 0; }
@@ -1381,7 +1408,7 @@ html[data-workshop-bg] .dh.today .dh-btn b { text-decoration: underline 2px var(
   .row-actions { margin-left: auto; }
 
   .legend { margin-left: 0; }
-  .weekhead h3 { width: 100%; }
+  .week-nav { width: 100%; }
 
   /* Step 3 on a phone: one day at a time, no sideways scroll (a-build.md) */
   .daystrip { display: flex; margin-bottom: 10px; gap: 4px; flex-wrap: nowrap; }
@@ -1432,7 +1459,7 @@ html[data-workshop-bg] .dh.today .dh-btn b { text-decoration: underline 2px var(
 }
 
 @media (max-width: 400px) {
-  .swatch { width: 52px; }
+
 }
 
 /* "+ tag" as an inline field inside the chip */

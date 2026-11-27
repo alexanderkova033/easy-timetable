@@ -10,7 +10,8 @@ const APP_VERSION = 3;
 /**
  * The 22 backdrops copied from Easy Poems (src/ui/backgrounds.css): Easy Writing's 7 plus Easy
  * Poems' own. `bg` and `surface` only paint the swatches in the Look panel; the real palette lives
- * in the CSS. `group` sorts the swatches under small headings (BACKGROUND_GROUPS).
+ * in the CSS. `group` sorts the swatches under small headings (BACKGROUND_GROUPS); within a group
+ * they run dark → light, at most 6, so a row of 6 never leaves one alone (Design 7b).
  * Studio ("default") follows the device's light/dark setting, as it does in Easy Poems.
  */
 export const BACKGROUND_GROUPS = [
@@ -21,18 +22,16 @@ export const BACKGROUND_GROUPS = [
 ];
 
 export const BACKGROUND_OPTIONS = [
-  { id: "default", label: "Studio", group: "plain", scheme: "auto", bg: "#090f08", surface: "#182619", lightBg: "#f2f4f0", lightSurface: "#ffffff",
-    blurb: "Soft sage washes. Dark or light to match your device." },
   { id: "dark", label: "Dark", group: "plain", scheme: "dark", bg: "#121212", surface: "#1c1c1c",
     blurb: "Flat charcoal workspace with slow ambient colour drift." },
+  { id: "default", label: "Studio", group: "plain", scheme: "auto", bg: "#090f08", surface: "#182619", lightBg: "#f2f4f0", lightSurface: "#ffffff",
+    blurb: "Soft sage washes. Dark or light to match your device." },
   { id: "paper", label: "Warm paper", group: "plain", scheme: "light", bg: "#f8f1e6", surface: "#ffffff" },
   { id: "parchment", label: "Old parchment", group: "plain", scheme: "light", bg: "#f5eedc", surface: "#fdfaf2" },
   { id: "linen", label: "Linen", group: "plain", scheme: "light", bg: "#ede6d4", surface: "#f5f0e0",
     blurb: "Woven cream textile with a soft tonal crescent stitched in." },
   { id: "inkwell", label: "Inkwell", group: "plain", scheme: "light", bg: "#ede7d8", surface: "#f4eee0",
     blurb: "Sumi-e crescent brushed across warm cream paper with a vermilion seal." },
-  { id: "apricotfog", label: "Apricot fog", group: "plain", scheme: "light", bg: "#ece1d6", surface: "#f3eae0",
-    blurb: "Peach mist over deep teal, a setting crescent low through the haze." },
   { id: "night", label: "Night garden", group: "sky", scheme: "dark", bg: "#04060c", surface: "#0b0f1a" },
   { id: "nebula", label: "Galactic arch", group: "sky", scheme: "dark", bg: "#0a0e1a", surface: "#14182a",
     blurb: "Milky Way overhead, a planet's crescent rim along the horizon." },
@@ -47,9 +46,11 @@ export const BACKGROUND_OPTIONS = [
   { id: "glasshouse", label: "Glasshouse", group: "places", scheme: "dark", bg: "#161a20", surface: "#1f242c",
     blurb: "Refracted prism light through cool grey panels, etched glass crescent." },
   { id: "park", label: "Park afternoon", group: "places", scheme: "light", bg: "#edf4e6", surface: "#f5faf0" },
+  { id: "apricotfog", label: "Apricot fog", group: "places", scheme: "light", bg: "#ece1d6", surface: "#f3eae0",
+    blurb: "Peach mist over deep teal, a setting crescent low through the haze." },
+  { id: "autumn", label: "Autumn", group: "seasons", scheme: "dark", bg: "#150c05", surface: "#20120a" },
   { id: "spring", label: "Spring", group: "seasons", scheme: "light", bg: "#f0f6e8", surface: "#f8fcf2" },
   { id: "summer", label: "Summer", group: "seasons", scheme: "light", bg: "#cde7fa", surface: "#f0faff" },
-  { id: "autumn", label: "Autumn", group: "seasons", scheme: "dark", bg: "#150c05", surface: "#20120a" },
   { id: "winter", label: "Winter", group: "seasons", scheme: "light", bg: "#c7dbee", surface: "#d9e7f4" },
 ];
 
@@ -68,7 +69,7 @@ export const LEGACY_BACKGROUND_MAP = {
 
 /**
  * A saved background id → a current id, or null when there is no usable choice,
- * which means "follow the device" (see resolveBackgroundId).
+ * which means Studio, following the device (see resolveBackgroundId).
  * Keep in sync with the pre-paint script in index.html.
  */
 export function migrateBackgroundId(id) {
@@ -77,9 +78,12 @@ export function migrateBackgroundId(id) {
   return LEGACY_BACKGROUND_MAP[id] ?? null;
 }
 
-/** The backdrop to paint: the saved choice, else Dark or Linen by the device's colour scheme. */
-export function resolveBackgroundId(id, prefersDark) {
-  return migrateBackgroundId(id) ?? (prefersDark ? "dark" : "linen");
+/**
+ * The backdrop to paint: the saved choice, else Studio, which follows the device's light or dark
+ * setting (Design 7b). Once someone picks another background, it no longer follows the device.
+ */
+export function resolveBackgroundId(id) {
+  return migrateBackgroundId(id) ?? "default";
 }
 
 export const FONT_SCALES = [

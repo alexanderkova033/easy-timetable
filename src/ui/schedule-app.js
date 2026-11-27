@@ -14,7 +14,9 @@ import {
   normalizePlanWeekMondayISO,
   mondayISOFOrCurrentWeek,
   toISODateOnlyLocal,
+  addCalendarDaysToISO,
 } from "../week-plan/plan-week.js";
+import { paintSwatchScene } from "./swatch-art.js";
 import { computeWeekSurprises } from "../surprise/week-surprises.js";
 import { ACTIVITY_CATALOGUE, ACTIVITY_TAGS } from "../surprise/activity-catalogue.js";
 import {
@@ -110,7 +112,7 @@ export function bootstrapTimetableApp() {
   const phoneQuery = media("(max-width: 640px)");
 
   /** The backdrop being shown: the saved choice, or Dark/Linen by the device setting. */
-  const shownBackgroundId = () => resolveBackgroundId(app.backgroundId, !!darkQuery?.matches);
+  const shownBackgroundId = () => resolveBackgroundId(app.backgroundId);
 
   const applyChrome = () => {
     const root = document.documentElement;
@@ -181,7 +183,12 @@ export function bootstrapTimetableApp() {
     undoBtn: document.getElementById("undoBtn"),
     backgroundSwatches: document.getElementById("backgroundSwatches"),
     weekStartSelect: document.getElementById("weekStartSelect"),
-    planWeekMondayInput: document.getElementById("planWeekMondayInput"),
+    prevWeekBtn: document.getElementById("prevWeekBtn"),
+    nextWeekBtn: document.getElementById("nextWeekBtn"),
+    thisWeekBtn: document.getElementById("thisWeekBtn"),
+    weekSettingsBtn: document.getElementById("weekSettingsBtn"),
+    weekSettingsDialog: document.getElementById("weekSettingsDialog"),
+    weekSettingsClose: document.getElementById("weekSettingsClose"),
     reduceMotionToggle: document.getElementById("reduceMotionToggle"),
     fontScaleSelect: document.getElementById("fontScaleSelect"),
     copyDaySource: document.getElementById("copyDaySource"),
@@ -1192,7 +1199,7 @@ export function bootstrapTimetableApp() {
     const p = profile();
     const order = orderedDayIndices();
     const planMonday =
-      normalizePlanWeekMondayISO(app.planWeekMonday) ?? normalizePlanWeekMondayISO(els.planWeekMondayInput?.value);
+      normalizePlanWeekMondayISO(app.planWeekMonday) ?? mondayISOFOrCurrentWeek();
     const { previewsByDay } = computeWeekPreviews({
       gapsByDay: p.gapsByDay,
       tasks: p.tasks,
@@ -1208,6 +1215,7 @@ export function bootstrapTimetableApp() {
     if (els.weekTitle) {
       els.weekTitle.textContent = planMonday ? `Week of ${formatShortPlanDay(planMonday)}` : "Week";
     }
+    if (els.thisWeekBtn) els.thisWeekBtn.hidden = planMonday === mondayISOFOrCurrentWeek();
     if (previewDay == null) previewDay = defaultPreviewDay(planMonday);
     renderPreviewDayStrip(order, previewDay);
 
@@ -2078,21 +2086,19 @@ export function bootstrapTimetableApp() {
     if (!els.backgroundSwatches) return;
     const shown = shownBackgroundId();
     const schemeWord = { dark: "dark", light: "light", auto: "dark or light, like your device" };
-    // Each swatch shows its own --bg with a --surface corner; Studio shows its dark and light halves.
-    const chipStyle = b =>
-      b.scheme === "auto"
-        ? `--sw-bg:linear-gradient(90deg, ${b.bg} 50%, ${b.lightBg} 50%);--sw-surface:${b.lightSurface}`
-        : `--sw-bg:${b.bg};--sw-surface:${b.surface}`;
+    // Each swatch is a small scene of the real backdrop (swatch-art.js); until that paints, its flat colour.
+    const chipStyle = b => `background-color:${b.scheme === "auto" && !darkQuery?.matches ? b.lightBg : b.bg}`;
     els.backgroundSwatches.innerHTML = BACKGROUND_GROUPS.map(g => {
       const items = BACKGROUND_OPTIONS.filter(b => b.group === g.id)
         .map(b => {
           const on = b.id === shown;
           const tip = `${b.label} (${schemeWord[b.scheme]})${b.blurb ? `. ${b.blurb}` : ""}`;
-          return `<button type="button" role="radio" class="swatch${on ? " active" : ""}" aria-checked="${on}" data-bg="${b.id}" title="${escapeAttr(tip)}" aria-label="${escapeAttr(`${b.label}, ${schemeWord[b.scheme]}`)}"><span class="swatch-chip" style="${chipStyle(b)}"></span><span class="swatch-name">${escapeHtml(b.label)}</span></button>`;
+          return `<button type="button" role="radio" class="swatch${on ? " active" : ""}" aria-checked="${on}" data-bg="${b.id}" title="${escapeAttr(tip)}" aria-label="${escapeAttr(`${b.label}, ${schemeWord[b.scheme]}`)}"><span class="swatch-chip" style="${chipStyle(b)}"><span class="swatch-scene" data-scene="${b.id}"></span></span><span class="swatch-name">${escapeHtml(b.label)}</span></button>`;
         })
         .join("");
       return `<div class="swatch-group" role="group" aria-label="${escapeAttr(g.label)}"><span class="swatch-title">${escapeHtml(g.label)}</span><div class="swatch-row">${items}</div></div>`;
     }).join("");
+    els.backgroundSwatches.querySelectorAll("[data-scene]").forEach(el => paintSwatchScene(el, el.dataset.scene));
   };
 
   const renderToolbar = () => {
@@ -2112,9 +2118,6 @@ export function bootstrapTimetableApp() {
     renderBackgroundSwatches();
     if (els.weekStartSelect) {
       els.weekStartSelect.value = String(app.weekStartsOn);
-    }
-    if (els.planWeekMondayInput) {
-      els.planWeekMondayInput.value = app.planWeekMonday || "";
     }
     if (els.fontScaleSelect) {
       els.fontScaleSelect.innerHTML = FONT_SCALES.map(
@@ -2153,7 +2156,6 @@ export function bootstrapTimetableApp() {
 
   const currentPlanMondayOrDefault = () =>
     normalizePlanWeekMondayISO(app.planWeekMonday) ??
-    normalizePlanWeekMondayISO(els.planWeekMondayInput?.value) ??
     mondayISOFOrCurrentWeek();
 
   /** The week's surprises (draws and saves any new picks). Map dayIdx → { block, reason }. */
@@ -2779,15 +2781,30 @@ export function bootstrapTimetableApp() {
       });
     }
 
-    if (els.planWeekMondayInput) {
-      els.planWeekMondayInput.addEventListener("change", () => {
-        const n = normalizePlanWeekMondayISO(els.planWeekMondayInput.value);
-        if (n) {
-          app.planWeekMonday = n;
-          els.planWeekMondayInput.value = n;
-        }
-        refreshEverything();
+    // Plan week: ‹ › on "Week of …" in step 3 (Design 7b), plus "This week" when away from it.
+    const setPlanWeek = monday => {
+      const n = normalizePlanWeekMondayISO(monday);
+      if (!n || n === app.planWeekMonday) return;
+      app.planWeekMonday = n;
+      previewDay = null; // the phone view reopens on today, or Monday
+      refreshEverything();
+    };
+    const currentPlanMonday = () => normalizePlanWeekMondayISO(app.planWeekMonday) ?? mondayISOFOrCurrentWeek();
+    els.prevWeekBtn?.addEventListener("click", () => setPlanWeek(addCalendarDaysToISO(currentPlanMonday(), -7)));
+    els.nextWeekBtn?.addEventListener("click", () => setPlanWeek(addCalendarDaysToISO(currentPlanMonday(), 7)));
+    els.thisWeekBtn?.addEventListener("click", () => {
+      setPlanWeek(mondayISOFOrCurrentWeek());
+      els.nextWeekBtn?.focus();
+    });
+
+    // Week starts lives in ⋯ → Week settings (Design 7b).
+    if (els.weekSettingsBtn && els.weekSettingsDialog) {
+      els.weekSettingsBtn.addEventListener("click", () => {
+        try {
+          els.weekSettingsDialog.showModal();
+        } catch (_) {}
       });
+      els.weekSettingsClose?.addEventListener("click", () => els.weekSettingsDialog.close());
     }
 
     if (els.taskDeadlineClear && els.taskDeadline) {

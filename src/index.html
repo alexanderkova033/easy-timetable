@@ -34,13 +34,14 @@
           if (s.calendarCompact) root.dataset.calendarCompact = "1";
         }
       } catch (e) {}
-      root.dataset.workshopBg = bg || (mq("(prefers-color-scheme: dark)") ? "dark" : "linen");
+      // No choice yet: Studio, which follows the device's light or dark setting in CSS.
+      root.dataset.workshopBg = bg || "default";
       root.dataset.reduceMotion = calm ? "1" : "0";
       root.dataset.backdropMotion = calm || mq("(prefers-reduced-motion: reduce)") ? "off" : "on";
     })();
   </script>
-  <link rel="stylesheet" href="./ui/backgrounds.css?v=5" />
-  <link rel="stylesheet" href="./ui/timetable.css?v=5" />
+  <link rel="stylesheet" href="./ui/backgrounds.css?v=6" />
+  <link rel="stylesheet" href="./ui/timetable.css?v=6" />
 </head>
 <body>
 <div class="app">
@@ -56,25 +57,14 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
       </button>
       <details class="pop" id="lookPop">
-        <summary class="icon-btn" title="Look &amp; week" aria-label="Look and week settings">
+        <summary class="icon-btn" title="Look" aria-label="Look: background, text size and motion">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" class="fill"/></svg>
         </summary>
-        <div class="pop-panel look-panel" role="group" aria-label="Look and week">
-          <div class="look-row">
+        <div class="pop-panel look-panel" role="group" aria-label="Look">
+          <div class="look-row look-bg">
             <span class="look-label" id="bgLabel">Background</span>
             <div id="backgroundSwatches" class="swatches" role="radiogroup" aria-labelledby="bgLabel"></div>
           </div>
-          <label class="look-row look-inline" for="weekStartSelect">
-            <span class="look-label">Week starts</span>
-            <select id="weekStartSelect" class="input input-sm">
-              <option value="1">Mon</option>
-              <option value="0">Sun</option>
-            </select>
-          </label>
-          <label class="look-row look-inline" for="planWeekMondayInput">
-            <span class="look-label">Plan week</span>
-            <input type="date" id="planWeekMondayInput" class="input input-sm" title="Monday of the week these columns represent (due dates line up with real calendar days)" />
-          </label>
           <label class="look-row look-inline" for="fontScaleSelect">
             <span class="look-label">Text size</span>
             <select id="fontScaleSelect" class="input input-sm"></select>
@@ -97,6 +87,7 @@
           <button type="button" role="menuitem" class="menu-item" id="linkSaveBtn">Link backup file…</button>
           <button type="button" role="menuitem" class="menu-item" id="unlinkSaveBtn" hidden>Unlink backup file</button>
           <button type="button" role="menuitem" class="menu-item" id="shareLinkBtn">Copy share link</button>
+          <button type="button" role="menuitem" class="menu-item" id="weekSettingsBtn">Week settings…</button>
           <button type="button" role="menuitem" class="menu-item" id="shortcutsBtn">Keyboard shortcuts</button>
         </div>
       </details>
@@ -331,7 +322,12 @@
           </div>
           <section class="card week-card">
             <div class="weekhead">
-              <h3 id="weekTitle">Week</h3>
+              <span class="week-nav">
+                <button type="button" class="arw" id="prevWeekBtn" aria-label="Previous week" title="Previous week">‹</button>
+                <h3 id="weekTitle" aria-live="polite">Week</h3>
+                <button type="button" class="arw" id="nextWeekBtn" aria-label="Next week" title="Next week">›</button>
+                <button type="button" class="btn btn-sm" id="thisWeekBtn" hidden>This week</button>
+              </span>
               <span class="legend" aria-label="Legend"><span><i class="lg-free"></i>Free</span><span><i class="lg-task"></i>Task</span><span id="legendSurprise" hidden><i class="lg-sur"></i>✦ Surprise</span></span>
               <span class="week-tools">
                 <button type="button" class="btn btn-sm" id="exportIcsBtn" title="Download .ics (Apple/Google Calendar)">.ics</button>
@@ -407,6 +403,21 @@
   <div class="dialog-actions">
     <button type="button" class="btn" id="onboardingDismiss">Close</button>
     <button type="button" class="btn primary" id="onboardingStartStep1">Start with Time</button>
+  </div>
+</dialog>
+
+<dialog id="weekSettingsDialog" class="dialog" aria-labelledby="weekSettingsTitle">
+  <h2 id="weekSettingsTitle">Week settings</h2>
+  <label class="look-row look-inline" for="weekStartSelect">
+    <span class="look-label">Week starts on</span>
+    <select id="weekStartSelect" class="input input-sm">
+      <option value="1">Monday</option>
+      <option value="0">Sunday</option>
+    </select>
+  </label>
+  <p class="muted">Change the week you're planning with ‹ › beside "Week of" in step 3.</p>
+  <div class="dialog-actions">
+    <button type="button" class="btn primary" id="weekSettingsClose">Done</button>
   </div>
 </dialog>
 
