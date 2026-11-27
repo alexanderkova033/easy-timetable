@@ -28,6 +28,7 @@ import {
   migrateToAppState,
   BACKGROUND_OPTIONS,
   FONT_SCALES,
+  resolveBackgroundId,
 } from "../app-state.js";
 import { escapeHtml } from "../platform/dom-escape.js";
 
@@ -56,7 +57,14 @@ import {
 import { normalizeRepeatWeekdays } from "../tasks/task-deadlines.js";
 
 const DAY_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const CALENDAR_COMPACT_HOUR_PX = 40;
+const DAY_LONG = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+// Week preview hour height (Design review item 6: 34 → 46 px); Compact keeps the old 34.
+const CALENDAR_HOUR_PX = 46;
+const CALENDAR_COMPACT_HOUR_PX = 34;
+// Plan select actions that sit after the plans.
+const PLAN_NEW = "__new";
+const PLAN_RENAME = "__rename";
+const PLAN_DELETE = "__delete";
 let calendarZoom = 1;
 const CAL_ZOOM_MIN = 0.7;
 const CAL_ZOOM_MAX = 1.35;
@@ -81,26 +89,32 @@ export function bootstrapTimetableApp() {
 
   const orderedDayIndices = () => orderedWeekdayIndices(app.weekStartsOn);
 
-  const validBackgroundIds = new Set(BACKGROUND_OPTIONS.map(b => b.id));
+  const media = q => (typeof window.matchMedia === "function" ? window.matchMedia(q) : null);
+  const darkQuery = media("(prefers-color-scheme: dark)");
+  const reducedMotionQuery = media("(prefers-reduced-motion: reduce)");
+
+  /** The backdrop being shown: the saved choice, or Dark/Linen by the device setting. */
+  const shownBackgroundId = () => resolveBackgroundId(app.backgroundId, !!darkQuery?.matches);
 
   const applyChrome = () => {
-    if (!validBackgroundIds.has(app.backgroundId)) {
-      app.backgroundId = "studio";
-      persistAppState(app);
-    }
-    document.documentElement.dataset.fontScale = app.fontScale;
-    document.documentElement.dataset.reduceMotion = app.reduceMotion ? "1" : "0";
-    document.documentElement.dataset.accentMotion =
-      app.accentMotion && !app.reduceMotion ? "1" : "0";
-    document.body.dataset.background = app.backgroundId;
-    document.documentElement.dataset.calendarCompact = app.calendarCompact ? "1" : "0";
+    const root = document.documentElement;
+    const bg = shownBackgroundId();
+    root.dataset.workshopBg = bg;
+    root.dataset.fontScale = app.fontScale;
+    root.dataset.reduceMotion = app.reduceMotion ? "1" : "0";
+    // Calm motion or the OS setting stops the backdrop's drift (a-build.md, rule 5).
+    root.dataset.backdropMotion = app.reduceMotion || reducedMotionQuery?.matches ? "off" : "on";
+    root.dataset.calendarCompact = app.calendarCompact ? "1" : "0";
+    const opt = BACKGROUND_OPTIONS.find(b => b.id === bg);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", opt?.bg ?? "#ede6d4");
   };
 
   const getHourHeight = () =>
-    app.calendarCompact ? CALENDAR_COMPACT_HOUR_PX : HOUR_HEIGHT;
+    app.calendarCompact ? CALENDAR_COMPACT_HOUR_PX : CALENDAR_HOUR_PX;
 
   const prefersReducedMotion = () =>
-    document.documentElement.dataset.reduceMotion === "1";
+    document.documentElement.dataset.reduceMotion === "1" || !!reducedMotionQuery?.matches;
+  const scrollBehavior = () => (prefersReducedMotion() ? "auto" : "smooth");
 
   const weekDiagnostics = () =>
     computeWeekFitDiagnostics({
@@ -128,8 +142,6 @@ export function bootstrapTimetableApp() {
     taskMessage: document.getElementById("taskMessage"),
     taskList: document.getElementById("taskList"),
     taskCountMeta: document.getElementById("taskCountMeta"),
-    taskMinMeta: document.getElementById("taskMinMeta"),
-    taskMaxMeta: document.getElementById("taskMaxMeta"),
     priorityList: document.getElementById("priorityList"),
     stylePicker: document.getElementById("stylePicker"),
     keepBuffer: document.getElementById("keepBuffer"),
@@ -142,24 +154,19 @@ export function bootstrapTimetableApp() {
     statTasks: document.getElementById("statTasks"),
     statStatus: document.getElementById("statStatus"),
     profileSelect: document.getElementById("profileSelect"),
-    newProfileBtn: document.getElementById("newProfileBtn"),
-    deleteProfileBtn: document.getElementById("deleteProfileBtn"),
     exportBtn: document.getElementById("exportBtn"),
     importBtn: document.getElementById("importBtn"),
     importFile: document.getElementById("importFile"),
     undoBtn: document.getElementById("undoBtn"),
-    backgroundSelect: document.getElementById("backgroundSelect"),
+    backgroundSwatches: document.getElementById("backgroundSwatches"),
     weekStartSelect: document.getElementById("weekStartSelect"),
     planWeekMondayInput: document.getElementById("planWeekMondayInput"),
     reduceMotionToggle: document.getElementById("reduceMotionToggle"),
-    accentMotionToggle: document.getElementById("accentMotionToggle"),
     fontScaleSelect: document.getElementById("fontScaleSelect"),
     copyDaySource: document.getElementById("copyDaySource"),
     copyDayBtn: document.getElementById("copyDayBtn"),
     templateRow: document.getElementById("templateRow"),
-    statHint: document.getElementById("statHint"),
     heroStatStatus: document.getElementById("heroStatStatus"),
-    saveStatus: document.getElementById("saveStatus"),
     continueStep12: document.getElementById("continueStep12"),
     continueStep23: document.getElementById("continueStep23"),
     weekStrip: document.getElementById("weekStrip"),
@@ -167,7 +174,6 @@ export function bootstrapTimetableApp() {
     cancelTaskEditBtn: document.getElementById("cancelTaskEditBtn"),
     taskDeadline: document.getElementById("taskDeadline"),
     taskDeadlineClear: document.getElementById("taskDeadlineClear"),
-    taskRangeReadout: document.getElementById("taskRangeReadout"),
     calendarShell: document.getElementById("calendarShell"),
     calendarScrollHint: document.getElementById("calendarScrollHint"),
     calendarCompactToggle: document.getElementById("calendarCompactToggle"),
@@ -177,11 +183,8 @@ export function bootstrapTimetableApp() {
     appToast: document.getElementById("appToast"),
     appToastText: document.getElementById("appToastText"),
     appToastAction: document.getElementById("appToastAction"),
-    linkedSaveRow: document.getElementById("linkedSaveRow"),
-    linkedSaveLabel: document.getElementById("linkedSaveLabel"),
     unlinkSaveBtn: document.getElementById("unlinkSaveBtn"),
     linkSaveBtn: document.getElementById("linkSaveBtn"),
-    openOnboardingBtn: document.getElementById("openOnboardingBtn"),
     bulkApplySourceLabel: document.getElementById("bulkApplySourceLabel"),
     bulkDayChecks: document.getElementById("bulkDayChecks"),
     bulkApplyGapsBtn: document.getElementById("bulkApplyGapsBtn"),
@@ -194,16 +197,19 @@ export function bootstrapTimetableApp() {
     onboardingStartStep1: document.getElementById("onboardingStartStep1"),
     onboardingDontShow: document.getElementById("onboardingDontShow"),
     stepNavAnchor: document.getElementById("stepNavAnchor"),
-    heroQuickExport: document.getElementById("heroQuickExport"),
-    heroQuickImport: document.getElementById("heroQuickImport"),
-    heroQuickShare: document.getElementById("heroQuickShare"),
-    heroQuickLinkFile: document.getElementById("heroQuickLinkFile"),
     taskRepeatChips: document.getElementById("taskRepeatChips"),
     taskRepeatAllBtn: document.getElementById("taskRepeatAllBtn"),
     nextUpCard: document.getElementById("nextUpCard"),
     nextUpText: document.getElementById("nextUpText"),
     notifyNextBtn: document.getElementById("notifyNextBtn"),
     shareLinkBtn: document.getElementById("shareLinkBtn"),
+    shortcutsBtn: document.getElementById("shortcutsBtn"),
+    shortcutsDialog: document.getElementById("shortcutsDialog"),
+    shortcutsClose: document.getElementById("shortcutsClose"),
+    gapListTitle: document.getElementById("gapListTitle"),
+    weekTitle: document.getElementById("weekTitle"),
+    previewDayStrip: document.getElementById("previewDayStrip"),
+    popovers: [...document.querySelectorAll("details.pop")],
   };
 
   let draggedTaskId = null;
@@ -219,22 +225,10 @@ export function bootstrapTimetableApp() {
     el.className = "inline-message";
   };
 
-  let saveStatusDebounce = null;
   let linkedFileDebounce = null;
-  const touchSaveStatus = () => {
-    if (!els.saveStatus) return;
-    clearTimeout(saveStatusDebounce);
-    saveStatusDebounce = setTimeout(() => {
-      const t = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-      els.saveStatus.textContent = `Saved locally · ${t}`;
-      els.saveStatus.classList.add("save-status--flash");
-      setTimeout(() => els.saveStatus.classList.remove("save-status--flash"), 900);
-    }, 320);
-  };
 
   const saveApp = () => {
     persistAppState(app);
-    touchSaveStatus();
     clearTimeout(linkedFileDebounce);
     linkedFileDebounce = setTimeout(() => void flushLinkedBackup(), 650);
   };
@@ -242,21 +236,13 @@ export function bootstrapTimetableApp() {
   const updateLinkedSaveRow = async () => {
     if (!supportsLinkedJsonFile()) {
       if (els.linkSaveBtn) els.linkSaveBtn.hidden = true;
-      if (els.linkedSaveRow) els.linkedSaveRow.hidden = true;
-      if (els.heroQuickLinkFile) els.heroQuickLinkFile.hidden = true;
+      if (els.unlinkSaveBtn) els.unlinkSaveBtn.hidden = true;
       return;
     }
     if (els.linkSaveBtn) els.linkSaveBtn.hidden = false;
-    if (els.heroQuickLinkFile) els.heroQuickLinkFile.hidden = false;
     const h = await getLinkedJsonFileHandle();
-    if (els.linkedSaveRow && els.linkedSaveLabel) {
-      els.linkedSaveRow.hidden = !h;
-      els.linkedSaveLabel.textContent = h
-        ? "Backup file linked — edits sync to that JSON file."
-        : "";
-    }
-    if (els.linkSaveBtn)
-      els.linkSaveBtn.classList.toggle("dock-icon-btn--linked", Boolean(h));
+    if (els.linkSaveBtn) els.linkSaveBtn.textContent = h ? "Change backup file…" : "Link backup file…";
+    if (els.unlinkSaveBtn) els.unlinkSaveBtn.hidden = !h;
   };
 
   let toastHideTimer = null;
@@ -325,46 +311,14 @@ export function bootstrapTimetableApp() {
     key === "waiting" || key === "need-tasks" ? "info" : key === "need-gaps" ? "warning" : key;
 
   const applyHeroHealthUi = () => {
-    const palette = healthKeyToPalette(getPlanHealthKey());
-    if (els.heroStatStatus) els.heroStatStatus.dataset.health = palette;
-    if (els.statHint) els.statHint.dataset.health = palette;
-  };
-
-  const renderStatHint = () => {
-    if (!els.statHint) return;
-    const p = profile();
-    const hasGaps = p.gapsByDay.some(d => d.length);
-    const taskCount = p.tasks.length;
-    const info = weekDiagnostics();
-    const tight = info.tightestDayLabel && info.tightestUsable != null
-      ? `${info.tightestDayLabel} (${formatDuration(info.tightestUsable)} usable)`
-      : null;
-
-    if (!hasGaps && !taskCount) {
-      els.statHint.textContent = "Add free-time gaps on at least one weekday to begin.";
-    } else if (!hasGaps) {
-      els.statHint.textContent = "Pick a weekday in step 1 and add your first gap.";
-    } else if (!taskCount) {
-      els.statHint.textContent = "Add tasks so the planner can place them into your gaps.";
-    } else if (info.impossible.length || info.minNeed > info.usable) {
-      els.statHint.textContent = tight
-        ? `Minimum durations exceed usable time — ${tight} is the tightest day. Adjust gaps or tasks.`
-        : "Minimum durations exceed usable time on your tightest day — adjust gaps or tasks.";
-    } else if (info.maxNeed > info.usable) {
-      els.statHint.textContent =
-        "If every task runs long, the week may feel tight — try narrowing maximum durations.";
-    } else {
-      els.statHint.textContent =
-        tight != null
-          ? `Looking good — ${tight} is your tightest day; fine-tune priority in step 3 if needed.`
-          : "Everything fits at minimum durations. Fine-tune priority in step 3.";
-    }
+    if (els.heroStatStatus) els.heroStatStatus.dataset.health = healthKeyToPalette(getPlanHealthKey());
   };
 
   const applyCalendarZoomStyle = () => {
     if (!els.calendarShell) return;
-    els.calendarShell.style.transform = `scale(${calendarZoom})`;
-    els.calendarShell.style.transformOrigin = "top center";
+    // zoom (not transform) so the zoomed grid takes real space and scrolls inside its card.
+    const grid = els.calendarGrid;
+    if (grid) grid.style.zoom = calendarZoom === 1 ? "" : String(calendarZoom);
     if (els.calendarZoomLabel)
       els.calendarZoomLabel.textContent = `${Math.round(calendarZoom * 100)}%`;
   };
@@ -391,25 +345,11 @@ export function bootstrapTimetableApp() {
     editingTaskId: null,
   };
 
-  const updateTaskRangeReadout = () => {
-    if (!els.taskRangeReadout || !els.taskMin || !els.taskMax) return;
-    let min = Number(els.taskMin.value);
-    let max = Number(els.taskMax.value);
-    if (Number.isNaN(min) || Number.isNaN(max)) {
-      els.taskRangeReadout.textContent = "Range: —";
-      return;
-    }
-    min = clamp(Math.round(min / 5) * 5, 5, 360);
-    max = clamp(Math.round(max / 5) * 5, 5, 360);
-    if (min > max) [min, max] = [max, min];
-    els.taskRangeReadout.textContent = `Range: ${formatDuration(min)} – ${formatDuration(max)}`;
-  };
-
   const renderTaskRepeatChips = () => {
     if (!els.taskRepeatChips) return;
     els.taskRepeatChips.innerHTML = DAY_SHORT.map(
       (label, idx) =>
-        `<button type="button" class="repeat-dow-chip active" data-repeat-dow="${idx}" aria-pressed="true">${label}</button>`,
+        `<button type="button" class="chip active" data-repeat-dow="${idx}" aria-pressed="true">${label}</button>`,
     ).join("");
   };
 
@@ -480,8 +420,7 @@ export function bootstrapTimetableApp() {
       <div class="calendar-block gap day-timeline-block" data-gap-id="${gap.id}" style="top:${top}px;height:${height}px;">
         <div class="day-timeline-handle day-timeline-handle-top" data-handle="start" aria-hidden="true"></div>
         <div class="day-timeline-block-body">
-          <span class="day-timeline-block-time">${gap.start} – ${gap.end}</span>
-          <span class="day-timeline-block-duration">${formatDuration(gap.duration)}</span>
+          <span class="day-timeline-block-time">${gap.start}–${gap.end} · ${formatDuration(gap.duration)}</span>
         </div>
         <button type="button" class="day-timeline-block-remove" data-gap-delete="${gap.id}" title="Remove" aria-label="Remove gap">×</button>
         <div class="day-timeline-handle day-timeline-handle-bottom" data-handle="end" aria-hidden="true"></div>
@@ -556,7 +495,9 @@ export function bootstrapTimetableApp() {
 
   const updateTimelineModeButtons = () => {
     document.querySelectorAll("[data-timeline-mode]").forEach(button => {
-      button.classList.toggle("active", button.dataset.timelineMode === timelineMode);
+      const on = button.dataset.timelineMode === timelineMode;
+      button.classList.toggle("active", on);
+      button.setAttribute("aria-pressed", on ? "true" : "false");
     });
   };
 
@@ -565,7 +506,7 @@ export function bootstrapTimetableApp() {
     if (els.dayTimeline) els.dayTimeline.hidden = isWeek;
     if (els.weekTimeline) els.weekTimeline.hidden = !isWeek;
     if (els.dayTimelineDayLabel) {
-      els.dayTimelineDayLabel.textContent = isWeek ? "Free time — Week" : `Free time — ${DAY_SHORT[activeEditDay]}`;
+      els.dayTimelineDayLabel.textContent = isWeek ? "Whole week" : DAY_LONG[activeEditDay];
     }
     if (isWeek) renderWeekTimeline();
     else renderDayTimeline();
@@ -575,10 +516,6 @@ export function bootstrapTimetableApp() {
   const setTimelineMode = mode => {
     if (mode === timelineMode) return;
     timelineMode = mode;
-    const card = els.dayTimeline?.closest(".day-timeline-card");
-    card?.classList.remove("mode-pop");
-    void card?.offsetWidth;
-    card?.classList.add("mode-pop");
     renderTimeline();
   };
 
@@ -594,9 +531,7 @@ export function bootstrapTimetableApp() {
     el.style.top = `${top}px`;
     el.style.height = `${height}px`;
     const timeEl = el.querySelector(".day-timeline-block-time");
-    if (timeEl) timeEl.textContent = `${toTime(start)} – ${toTime(end)}`;
-    const durEl = el.querySelector(".day-timeline-block-duration");
-    if (durEl) durEl.textContent = formatDuration(end - start);
+    if (timeEl) timeEl.textContent = `${toTime(start)}–${toTime(end)} · ${formatDuration(end - start)}`;
   };
 
   const updateTimelineGhost = (ghostEl, start, end) => {
@@ -604,16 +539,7 @@ export function bootstrapTimetableApp() {
     const height = Math.max(20, ((end - start) / 60) * HOUR_HEIGHT);
     ghostEl.style.top = `${top}px`;
     ghostEl.style.height = `${height}px`;
-    ghostEl.textContent = `${toTime(start)} – ${toTime(end)} · ${formatDuration(end - start)}`;
-  };
-
-  const flashDayTimelineBlock = gapId => {
-    requestAnimationFrame(() => {
-      const el = document.querySelector(`.day-timeline-block[data-gap-id="${gapId}"]`);
-      if (!el) return;
-      el.classList.add("just-committed");
-      el.addEventListener("animationend", () => el.classList.remove("just-committed"), { once: true });
-    });
+    ghostEl.textContent = `${toTime(start)}–${toTime(end)} · ${formatDuration(end - start)}`;
   };
 
   const commitGap = (dayIdx, gapId, start, end) => {
@@ -629,9 +555,7 @@ export function bootstrapTimetableApp() {
       duration: end - start,
     });
     profile().gapsByDay[dayIdx] = normalizeGaps(base);
-    const committed = profile().gapsByDay[dayIdx].find(g => g.startMinutes <= start && g.endMinutes >= end);
     refreshEverything();
-    if (committed) flashDayTimelineBlock(committed.id);
   };
 
   const onDayTimelinePointerMove = event => {
@@ -830,29 +754,32 @@ export function bootstrapTimetableApp() {
     refreshEverything();
   };
 
+  const DEFAULT_DAY_START = 9 * 60;
+  const DEFAULT_DAY_END = 17 * 60;
+
+  const addDefaultDayGap = () => {
+    pushUndo({ kind: "gapsDay", day: activeEditDay, gaps: cloneGaps(editingGaps()) });
+    commitGap(activeEditDay, null, DEFAULT_DAY_START, DEFAULT_DAY_END);
+  };
+
   const renderGaps = () => {
     const gaps = editingGaps();
+    if (els.gapListTitle) els.gapListTitle.textContent = `Free time on ${DAY_LONG[activeEditDay]}`;
     if (!gaps.length) {
-      els.gapList.innerHTML = `<div class="empty-state empty-state--cta"><p>No gaps for ${DAY_SHORT[activeEditDay]} yet.</p><button type="button" class="soft-btn" data-scroll-to-gap-composer>Add a gap</button></div>`;
+      els.gapList.innerHTML = `<div class="empty"><p>No free time on ${DAY_LONG[activeEditDay]} yet.</p><button type="button" class="btn" data-add-default-gap>Add ${toTime(DEFAULT_DAY_START)}–${toTime(DEFAULT_DAY_END)}</button></div>`;
       return;
     }
 
     els.gapList.innerHTML = gaps
       .map(
         gap => `
-      <article class="item-card">
-        <div class="item-card-head">
-          <div>
-            <div class="item-title">${gap.start} – ${gap.end}</div>
-            <div class="item-meta">${formatDuration(gap.duration)}</div>
-          </div>
-          <div class="item-actions">
-            <button type="button" class="item-action" data-gap-dup="${gap.id}">Duplicate</button>
-            <button type="button" class="item-action danger" data-gap-delete="${gap.id}">Remove</button>
-          </div>
-        </div>
-      </article>
-    `,
+      <div class="row">
+        <span class="row-main">${gap.start}–${gap.end}<small>${formatDuration(gap.duration)}</small></span>
+        <span class="row-actions">
+          <button type="button" class="btn btn-sm" data-gap-dup="${gap.id}">Duplicate</button>
+          <button type="button" class="btn btn-sm danger" data-gap-delete="${gap.id}">Remove</button>
+        </span>
+      </div>`,
       )
       .join("");
   };
@@ -930,11 +857,10 @@ export function bootstrapTimetableApp() {
     els.taskMax.value = String(task.max);
     if (els.taskDeadline) els.taskDeadline.value = task.deadline ?? "";
     setRepeatWeekdaysFromTask(task);
-    updateTaskRangeReadout();
     if (els.cancelTaskEditBtn) els.cancelTaskEditBtn.hidden = false;
     if (els.taskSubmitBtn) els.taskSubmitBtn.textContent = "Save task";
     setActiveStep(2);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: scrollBehavior() });
     els.taskName.focus();
   };
 
@@ -963,38 +889,29 @@ export function bootstrapTimetableApp() {
   };
 
   const renderTaskMeta = () => {
-    if (!els.taskCountMeta || !els.taskMinMeta || !els.taskMaxMeta) return;
-    els.taskCountMeta.textContent = String(profile().tasks.length);
-    els.taskMinMeta.textContent = formatDuration(totalTaskMin(profile().tasks));
-    els.taskMaxMeta.textContent = formatDuration(totalTaskMax(profile().tasks));
+    if (els.taskCountMeta) els.taskCountMeta.textContent = profile().tasks.length ? String(profile().tasks.length) : "";
   };
 
   const renderTasks = () => {
     if (!profile().tasks.length) {
-      els.taskList.innerHTML = '<div class="empty-state">No tasks yet. Add one above.</div>';
+      els.taskList.innerHTML = '<div class="empty"><p>No tasks yet. Add one above.</p></div>';
       return;
     }
 
     els.taskList.innerHTML = profile().tasks
       .map(
-        (task, index) => `
-      <article class="item-card">
-        <div class="item-card-head">
-          <div>
-            <div class="item-title">${escapeHtml(task.name)}</div>
-            <div class="item-meta">Task ${index + 1} · ${formatDuration(task.min)}–${formatDuration(
-              task.max,
-            )} per session${task.deadline ? ` · ${escapeHtml(taskDueCaption(task))}` : ""}${escapeHtml(
-              taskRepeatCaption(task),
-            )}</div>
-          </div>
-          <div class="item-actions">
-            <button type="button" class="item-action" data-task-edit="${task.id}">Edit</button>
-            <button type="button" class="item-action danger" data-task-delete="${task.id}">Delete</button>
-          </div>
-        </div>
-      </article>
-    `,
+        task => `
+      <div class="row">
+        <span class="row-main">${escapeHtml(task.name)}<small>${formatDuration(task.min)}–${formatDuration(
+          task.max,
+        )} per session${task.deadline ? ` · ${escapeHtml(taskDueCaption(task))}` : ""}${escapeHtml(
+          taskRepeatCaption(task),
+        )}</small></span>
+        <span class="row-actions">
+          <button type="button" class="btn btn-sm" data-task-edit="${task.id}">Edit</button>
+          <button type="button" class="btn btn-sm danger" data-task-delete="${task.id}">Delete</button>
+        </span>
+      </div>`,
       )
       .join("");
   };
@@ -1003,33 +920,27 @@ export function bootstrapTimetableApp() {
     const tasks = profile().tasks;
     if (!tasks.length) {
       els.priorityList.innerHTML =
-        '<div class="empty-state">No tasks yet. Add tasks first, then reorder them here.</div>';
+        '<div class="empty"><p>No tasks yet. Add tasks first, then reorder them here.</p></div>';
       return;
     }
 
     els.priorityList.innerHTML = tasks
       .map(
         (task, index) => `
-      <article class="priority-item" draggable="true" data-priority-id="${task.id}">
-        <div class="priority-main">
-          <div class="priority-rank">${index + 1}</div>
-          <div class="priority-text">
-            <div class="item-title">${escapeHtml(task.name)}</div>
-            <div class="priority-help">${formatDuration(task.min)}–${formatDuration(task.max)}${
-              task.deadline ? ` · ${escapeHtml(taskDueCaption(task))}` : ""
-            }</div>
-          </div>
-        </div>
-        <div class="priority-actions">
-          <button type="button" class="priority-arrow" data-priority-up="${index}" ${
+      <div class="row priority-item" draggable="true" data-priority-id="${task.id}">
+        <span class="rank">${index + 1}</span>
+        <span class="row-main">${escapeHtml(task.name)}<small>${formatDuration(task.min)}–${formatDuration(task.max)}${
+          task.deadline ? ` · ${escapeHtml(taskDueCaption(task))}` : ""
+        }</small></span>
+        <span class="row-actions">
+          <button type="button" class="arw" data-priority-up="${index}" ${
             index === 0 ? "disabled" : ""
-          } aria-label="Move task up">↑</button>
-          <button type="button" class="priority-arrow" data-priority-down="${index}" ${
+          } aria-label="Move ${escapeAttr(task.name)} up">↑</button>
+          <button type="button" class="arw" data-priority-down="${index}" ${
             index === tasks.length - 1 ? "disabled" : ""
-          } aria-label="Move task down">↓</button>
-        </div>
-      </article>
-    `,
+          } aria-label="Move ${escapeAttr(task.name)} down">↓</button>
+        </span>
+      </div>`,
       )
       .join("");
   };
@@ -1046,32 +957,32 @@ export function bootstrapTimetableApp() {
         : null;
 
     if (!p.gapsByDay.some(d => d.length) && !taskCount) {
-      els.fitBanner.className = "fit-banner info";
+      els.fitBanner.className = "fit info";
       els.fitBanner.textContent = "Add gaps and tasks to start planning.";
       renderFitIssuesList(issues);
       return;
     }
     if (!p.gapsByDay.some(d => d.length)) {
-      els.fitBanner.className = "fit-banner warning";
+      els.fitBanner.className = "fit warning";
       els.fitBanner.textContent = "Add at least one gap (pick a day above).";
       renderFitIssuesList(issues);
       return;
     }
     if (!taskCount) {
-      els.fitBanner.className = "fit-banner info";
+      els.fitBanner.className = "fit info";
       els.fitBanner.textContent = "Gaps are set. Add tasks next.";
       renderFitIssuesList(issues);
       return;
     }
 
     if (info.impossible.length) {
-      els.fitBanner.className = "fit-banner error";
+      els.fitBanner.className = "fit error";
       els.fitBanner.textContent = `Some tasks are too large for gaps on one or more days. See details below.`;
       renderFitIssuesList(issues);
       return;
     }
     if (info.minNeed > info.usable) {
-      els.fitBanner.className = "fit-banner error";
+      els.fitBanner.className = "fit error";
       els.fitBanner.textContent = tight
         ? `Minimum work may exceed usable time — tightest day is ${tight}.`
         : `Minimum work may exceed usable time on the tightest day (${formatDuration(info.usable)} usable).`;
@@ -1079,14 +990,14 @@ export function bootstrapTimetableApp() {
       return;
     }
     if (info.maxNeed > info.usable) {
-      els.fitBanner.className = "fit-banner warning";
+      els.fitBanner.className = "fit warning";
       els.fitBanner.textContent = tight
         ? `Tight across the week if every task runs long. Tightest day: ${tight}.`
         : "Tight across the week if every task runs long.";
       renderFitIssuesList(issues);
       return;
     }
-    els.fitBanner.className = "fit-banner success";
+    els.fitBanner.className = "fit success";
     els.fitBanner.textContent = tight
       ? `Weekly check: minimum fits within ${formatDuration(
           info.tightestUsable,
@@ -1107,7 +1018,7 @@ export function bootstrapTimetableApp() {
         .map(issue => {
           const btn =
             issue.fixStep != null
-              ? `<button type="button" class="fit-issue-fix" data-fix-step="${issue.fixStep}">${escapeHtml(
+              ? `<button type="button" class="btn btn-sm" data-fix-step="${issue.fixStep}">${escapeHtml(
                   issue.fixLabel || "Open",
                 )}</button>`
               : "";
@@ -1115,7 +1026,7 @@ export function bootstrapTimetableApp() {
         })
         .join("") +
       (hidden
-        ? `<button type="button" class="ghost-btn fit-issues-more" data-fit-more>Show ${hidden} more</button>`
+        ? `<button type="button" class="btn btn-sm fit-issues-more" data-fit-more>Show ${hidden} more</button>`
         : "");
     const more = els.fitIssues.querySelector("[data-fit-more]");
     if (more) {
@@ -1165,6 +1076,37 @@ export function bootstrapTimetableApp() {
   const topForMinutes = (minutes, startHour) =>
     ((minutes - startHour * 60) / 60) * getHourHeight();
 
+  // Phone: the preview shows one day at a time (a-build.md, step 3). null = not picked yet.
+  let previewDay = null;
+  const defaultPreviewDay = planMonday => {
+    if (planMonday && planMonday === mondayISOFOrCurrentWeek()) {
+      const dow = new Date().getDay();
+      return dow === 0 ? 6 : dow - 1;
+    }
+    return 0;
+  };
+
+  const renderPreviewDayStrip = (order, picked) => {
+    if (!els.previewDayStrip) return;
+    els.previewDayStrip.innerHTML = order
+      .map(dayIdx => {
+        const on = dayIdx === picked;
+        const has = profile().gapsByDay[dayIdx].length > 0;
+        return `<button type="button" role="tab" class="chip${on ? " active" : ""}${has ? " has-gaps" : ""}" aria-selected="${on}" data-preview-day="${dayIdx}">${DAY_SHORT[dayIdx]}</button>`;
+      })
+      .join("");
+  };
+
+  /**
+   * Text inside a week block (Design review item 6): none under 18 px, one line under 34 px,
+   * otherwise up to 2 lines, plus the time only above 54 px.
+   */
+  const weekBlockLabel = (height, name, time) => {
+    if (height < 18) return "";
+    if (height < 34) return `<b class="one">${escapeHtml(name)}</b>`;
+    return `<b>${escapeHtml(name)}</b>${height > 54 ? `<small>${time}</small>` : ""}`;
+  };
+
   const renderCalendarPreview = () => {
     const p = profile();
     const order = orderedDayIndices();
@@ -1179,9 +1121,16 @@ export function bootstrapTimetableApp() {
       weekStartsOn: app.weekStartsOn,
     });
 
+    if (els.weekTitle) {
+      els.weekTitle.textContent = planMonday ? `Week of ${formatShortPlanDay(planMonday)}` : "Week";
+    }
+    if (previewDay == null) previewDay = defaultPreviewDay(planMonday);
+    renderPreviewDayStrip(order, previewDay);
+
     if (!p.gapsByDay.some(d => d.length)) {
       els.calendarGrid.innerHTML =
-        '<div class="empty-state" style="margin:12px;">Add gaps on at least one day to see the week preview.</div>';
+        '<div class="empty"><p>Add free time on at least one day to see the week.</p></div>';
+      els.calendarGrid.style.minHeight = "";
       els.previewSummary.innerHTML = "";
       els.unscheduledList.innerHTML = "";
       return;
@@ -1190,93 +1139,75 @@ export function bootstrapTimetableApp() {
     const { startHour, endHour } = getCalendarRangeWeek(order, previewsByDay);
     const hh = getHourHeight();
     const totalHeight = (endHour - startHour) * hh;
+    const todayISO = toISODateOnlyLocal(new Date());
 
     const labels = [];
-    for (let hour = startHour; hour <= endHour; hour += 1) {
-      const top = (hour - startHour) * hh;
-      if (hour < endHour) {
-        labels.push(
-          `<div class="time-label" style="top:${top}px">${String(hour).padStart(2, "0")}:00</div>`,
-        );
-      }
-    }
-
     const hourLines = [];
     for (let hour = startHour; hour <= endHour; hour += 1) {
       const top = (hour - startHour) * hh;
-      hourLines.push(`<div class="hour-line week-hour-line" style="top:${top}px"></div>`);
+      if (hour < endHour) {
+        labels.push(`<div class="time-label" style="top:${top}px">${String(hour).padStart(2, "0")}:00</div>`);
+      }
+      hourLines.push(`<div class="hour-line" style="top:${top}px"></div>`);
     }
 
     const columns = order
       .map(dayIdx => {
         const gaps = p.gapsByDay[dayIdx];
-        const preview = previewsByDay.get(dayIdx);
+        const scheduled = previewsByDay.get(dayIdx)?.scheduled ?? [];
         const gapBlocks = gaps
           .map(gap => {
             const top = topForMinutes(gap.startMinutes, startHour);
-            const height = Math.max(
-              20,
-              ((gap.endMinutes - gap.startMinutes) / 60) * hh,
+            const height = ((gap.endMinutes - gap.startMinutes) / 60) * hh;
+            const gapTitle = escapeAttr(`Free time · ${gap.start}–${gap.end} (${formatDuration(gap.duration)})`);
+            // A free block that holds tasks shows no label, so nothing shows through them (item 6).
+            const holdsTasks = scheduled.some(
+              t => t.startMinutes < gap.endMinutes && t.endMinutes > gap.startMinutes,
             );
-            const gapTitle = escapeAttr(
-              `Free time · ${gap.start} – ${gap.end} (${formatDuration(gap.duration)})`,
-            );
-            return `
-            <div class="calendar-block gap" style="top:${top}px;height:${height}px;" title="${gapTitle}">
-              <div class="calendar-block-title">Gap</div>
-              <div class="calendar-block-time">${gap.start} – ${gap.end}</div>
-            </div>`;
+            const label = holdsTasks || height < 18 ? "" : `<span class="fl">${gap.start}–${gap.end}</span>`;
+            return `<div class="blk free" style="top:${top}px;height:${height}px" title="${gapTitle}">${label}</div>`;
           })
           .join("");
 
-        const taskBlocks = preview
-          ? preview.scheduled
-              .map(task => {
-                const top = topForMinutes(task.startMinutes, startHour);
-                const height = Math.max(
-                  22,
-                  ((task.endMinutes - task.startMinutes) / 60) * hh,
-                );
-                const dur = formatDuration(task.endMinutes - task.startMinutes);
-                const dl = normalizeTaskDeadline(task.deadline);
-                const dueSuffix = dl ? ` · Due ${formatShortPlanDay(dl)}` : "";
-                const tip = escapeAttr(`${task.taskName} · ${task.start} – ${task.end} (${dur})${dueSuffix}`);
-                return `
-                <div class="calendar-block task" style="top:${top}px;height:${height}px;" title="${tip}">
-                  <div class="calendar-block-title">${escapeHtml(task.taskName)}</div>
-                  <div class="calendar-block-time">${task.start} – ${task.end}</div>
-                </div>`;
-              })
-              .join("")
-          : "";
+        const taskBlocks = scheduled
+          .map(task => {
+            const top = topForMinutes(task.startMinutes, startHour) + 1;
+            const height = Math.max(4, ((task.endMinutes - task.startMinutes) / 60) * hh - 2);
+            const dur = formatDuration(task.endMinutes - task.startMinutes);
+            const dl = normalizeTaskDeadline(task.deadline);
+            const dueSuffix = dl ? ` · Due ${formatShortPlanDay(dl)}` : "";
+            const tip = escapeAttr(`${task.taskName} · ${task.start}–${task.end} (${dur})${dueSuffix}`);
+            const label = weekBlockLabel(height, task.taskName, `${task.start}–${task.end}`);
+            return `<div class="blk task${height < 34 ? " thin" : ""}" style="top:${top}px;height:${height}px" title="${tip}">${label}</div>`;
+          })
+          .join("");
 
+        const empty = gaps.length ? "" : '<div class="empty-day">No free time</div>';
         return `
-          <div class="week-col" aria-label="${DAY_SHORT[dayIdx]}">
-            <div class="week-col-track" style="height:${totalHeight}px">
-              ${gapBlocks}
-              ${taskBlocks}
-            </div>
+          <div class="week-col${dayIdx === previewDay ? " is-picked" : ""}" data-day="${dayIdx}" aria-label="${DAY_LONG[dayIdx]}">
+            <div class="week-col-track" style="height:${totalHeight}px">${gapBlocks}${taskBlocks}${empty}</div>
           </div>`;
       })
       .join("");
 
     const heads = order
       .map(dayIdx => {
-        const iso =
-          planMonday != null ? planDayISOForWeekdayIndex(planMonday, dayIdx) : null;
-        const dateLine = iso ? `<span class="week-col-date">${escapeHtml(formatShortPlanDay(iso))}</span>` : "";
-        return `<div class="week-col-head-static">${DAY_SHORT[dayIdx]}${dateLine}</div>`;
+        const iso = planMonday != null ? planDayISOForWeekdayIndex(planMonday, dayIdx) : null;
+        const isToday = iso != null && iso === todayISO;
+        const dayNum = iso ? ` ${Number(iso.slice(8, 10))}` : "";
+        const cls = `dh${isToday ? " today" : ""}${dayIdx === previewDay ? " is-picked" : ""}`;
+        return `<div class="${cls}" data-day="${dayIdx}"><b>${DAY_SHORT[dayIdx]}${dayNum}</b>${isToday ? "<span>Today</span>" : ""}</div>`;
       })
       .join("");
 
-    els.calendarGrid.style.minHeight = `${totalHeight + 36}px`;
+    els.calendarGrid.style.minHeight = `${totalHeight + 52}px`;
     els.calendarGrid.innerHTML = `
       <div class="calendar-week-head">
         <div class="week-corner" aria-hidden="true"></div>
         ${heads}
       </div>
-      <div class="calendar-week-grid" style="min-height:${totalHeight}px">
-        <div class="time-rail">${labels.join("")}</div>
+      <div class="calendar-week-grid">
+        <div class="time-rail" style="height:${totalHeight}px">${labels.join("")}</div>
         <div class="week-columns-wrap" style="height:${totalHeight}px">
           <div class="week-hour-lines">${hourLines.join("")}</div>
           <div class="week-columns">${columns}</div>
@@ -1286,8 +1217,7 @@ export function bootstrapTimetableApp() {
 
     const firstPlan = order.map(d => previewsByDay.get(d)).find(Boolean);
     if (!firstPlan || !p.tasks.length) {
-      els.previewSummary.innerHTML =
-        '<div class="empty-state">Add tasks to see them placed into gaps (per day).</div>';
+      els.previewSummary.innerHTML = '<p class="muted">Add tasks to see them placed into your free time.</p>';
       els.unscheduledList.innerHTML = "";
       return;
     }
@@ -1301,12 +1231,8 @@ export function bootstrapTimetableApp() {
       })
       .filter(Boolean);
 
-    els.previewSummary.innerHTML = `
-      <div class="preview-pill preview-pill-row">
-        <strong>${p.generationStyle[0].toUpperCase()}${p.generationStyle.slice(1)}</strong>
-        <span>Week overview · style applies per day</span>
-      </div>
-    `;
+    const styleName = `${p.generationStyle[0].toUpperCase()}${p.generationStyle.slice(1)}`;
+    els.previewSummary.innerHTML = `<p class="muted"><b>${escapeHtml(styleName)}</b> plan · the style applies to each day</p>`;
 
     if (!unscheduledByDay.length) {
       els.unscheduledList.innerHTML = "";
@@ -1314,23 +1240,19 @@ export function bootstrapTimetableApp() {
     }
 
     els.unscheduledList.innerHTML = unscheduledByDay
-      .map(
-        block => `
-      <div class="unscheduled-day-group">
-        <div class="unscheduled-day-label">${block.day}</div>
-        ${block.list
+      .map(block =>
+        block.list
           .map(
             task => `
-          <div class="unscheduled-row">
-            <span class="unscheduled-row-main">${escapeHtml(task.taskName)} · ${formatDuration(task.duration)}</span>
-            <span class="unscheduled-row-actions">
-              <button type="button" class="item-action" data-raise-priority="${task.taskId}">Raise priority</button>
-              <button type="button" class="item-action" data-edit-gaps-day="${block.dayIdx}">Edit gaps</button>
+          <div class="row">
+            <span class="row-main"><span class="day-tag">${block.day}</span> ${escapeHtml(task.taskName)} · ${formatDuration(task.duration)}</span>
+            <span class="row-actions">
+              <button type="button" class="btn btn-sm" data-raise-priority="${task.taskId}">Raise priority</button>
+              <button type="button" class="btn btn-sm" data-edit-gaps-day="${block.dayIdx}">Edit free time</button>
             </span>
           </div>`,
           )
-          .join("")}
-      </div>`,
+          .join(""),
       )
       .join("");
   };
@@ -1366,7 +1288,7 @@ export function bootstrapTimetableApp() {
       .filter(dayIdx => dayIdx !== activeEditDay)
       .map(
         dayIdx =>
-          `<label class="bulk-check-label"><input type="checkbox" class="bulk-day-cb" value="${dayIdx}" /> <span>${DAY_SHORT[dayIdx]}</span></label>`,
+          `<label class="chip check-chip"><input type="checkbox" class="bulk-day-cb" value="${dayIdx}" /> <span>${DAY_SHORT[dayIdx]}</span></label>`,
       )
       .join("");
   };
@@ -1411,8 +1333,7 @@ export function bootstrapTimetableApp() {
       .filter(s => s.startMinutes >= minsNow)
       .sort((a, b) => a.startMinutes - b.startMinutes)[0];
     if (!upcoming) {
-      textEl.textContent = "No more placed blocks left today in the preview.";
-      card.hidden = false;
+      card.hidden = true;
       if (btn) {
         delete btn.dataset.notifyAt;
         delete btn.dataset.notifyName;
@@ -1428,8 +1349,7 @@ export function bootstrapTimetableApp() {
       0,
       0,
     );
-    const deltaMin = Math.max(0, Math.round((at - now) / 60000));
-    textEl.textContent = `Next: ${upcoming.taskName} at ${upcoming.start} (~${deltaMin} min).`;
+    textEl.textContent = `Next: ${upcoming.taskName} at ${upcoming.start}`;
     card.hidden = false;
     if (btn) {
       btn.dataset.notifyAt = String(at.getTime());
@@ -1458,7 +1378,7 @@ export function bootstrapTimetableApp() {
         });
       }
       requestAnimationFrame(() => {
-        document.querySelector(".week-strip-btn.active")?.focus();
+        document.querySelector("#weekStrip .chip.active")?.focus();
       });
     };
     const open = () => {
@@ -1466,7 +1386,6 @@ export function bootstrapTimetableApp() {
         d.showModal();
       } catch (_) {}
     };
-    els.openOnboardingBtn?.addEventListener("click", () => open());
     els.onboardingDismiss?.addEventListener("click", () => {
       persistOnboardingHide();
       d.close();
@@ -1484,7 +1403,6 @@ export function bootstrapTimetableApp() {
   const refreshEverything = () => {
     renderHeroForStep(profile().activeStep || 1);
     renderContinueRow();
-    renderStatHint();
     renderStats();
     applyHeroHealthUi();
     renderWeekStrip();
@@ -1511,18 +1429,33 @@ export function bootstrapTimetableApp() {
       .map(dayIdx => {
         const has = profile().gapsByDay[dayIdx].length > 0;
         const active = dayIdx === activeEditDay;
-        return `<button type="button" role="tab" aria-selected="${active}" class="week-strip-btn${
+        return `<button type="button" role="tab" aria-selected="${active}" class="chip${
           active ? " active" : ""
-        }${has ? " has-gaps" : ""}" data-edit-day="${dayIdx}" title="${DAY_SHORT[dayIdx]}${
-          has ? " · has gaps" : ""
-        }"><span class="week-strip-dot" aria-hidden="true"></span><span class="week-strip-abbr">${DAY_SHORT[dayIdx]}</span></button>`;
+        }${has ? " has-gaps" : ""}" data-edit-day="${dayIdx}" title="${DAY_LONG[dayIdx]}${
+          has ? " · has free time" : ""
+        }">${DAY_SHORT[dayIdx]}</button>`;
       })
       .join("");
   };
 
+  const renderBackgroundSwatches = () => {
+    if (!els.backgroundSwatches) return;
+    const shown = shownBackgroundId();
+    const group = (scheme, title) => {
+      const items = BACKGROUND_OPTIONS.filter(b => b.scheme === scheme)
+        .map(b => {
+          const on = b.id === shown;
+          return `<button type="button" role="radio" class="swatch${on ? " active" : ""}" aria-checked="${on}" data-bg="${b.id}" title="${escapeAttr(b.blurb)}"><span class="swatch-chip" style="--sw-bg:${b.bg};--sw-surface:${b.surface}"></span><span class="swatch-name">${escapeHtml(b.label)}</span></button>`;
+        })
+        .join("");
+      return `<div class="swatch-group"><span class="swatch-title">${title}</span><div class="swatch-row">${items}</div></div>`;
+    };
+    els.backgroundSwatches.innerHTML = group("dark", "Dark") + group("light", "Light");
+  };
+
   const renderToolbar = () => {
     if (els.profileSelect) {
-      els.profileSelect.innerHTML = app.profiles
+      const plans = app.profiles
         .map(
           pr =>
             `<option value="${escapeHtml(pr.id)}" ${
@@ -1530,13 +1463,11 @@ export function bootstrapTimetableApp() {
             }>${escapeHtml(pr.name)}</option>`,
         )
         .join("");
+      const canDelete = app.profiles.length > 1;
+      els.profileSelect.innerHTML = `${plans}<option disabled>──────────</option><option value="${PLAN_NEW}">New plan…</option><option value="${PLAN_RENAME}">Rename…</option><option value="${PLAN_DELETE}"${canDelete ? "" : " disabled"}>Delete this plan…</option>`;
+      els.profileSelect.value = app.activeProfileId;
     }
-    if (els.backgroundSelect) {
-      els.backgroundSelect.innerHTML = BACKGROUND_OPTIONS.map(
-        b =>
-          `<option value="${b.id}" ${b.id === app.backgroundId ? "selected" : ""}>${b.label}</option>`,
-      ).join("");
-    }
+    renderBackgroundSwatches();
     if (els.weekStartSelect) {
       els.weekStartSelect.value = String(app.weekStartsOn);
     }
@@ -1550,7 +1481,6 @@ export function bootstrapTimetableApp() {
       ).join("");
     }
     if (els.reduceMotionToggle) els.reduceMotionToggle.checked = app.reduceMotion;
-    if (els.accentMotionToggle) els.accentMotionToggle.checked = app.accentMotion;
     if (els.copyDaySource) {
       const order = orderedDayIndices();
       els.copyDaySource.innerHTML = order
@@ -1562,8 +1492,8 @@ export function bootstrapTimetableApp() {
         )
         .join("");
     }
-    if (els.undoBtn) els.undoBtn.disabled = undoStack.length === 0;
-    if (els.deleteProfileBtn) els.deleteProfileBtn.disabled = app.profiles.length <= 1;
+    // The undo button shows only while there is something to undo (a-build.md, header).
+    if (els.undoBtn) els.undoBtn.hidden = undoStack.length === 0;
   };
 
   const performUndo = () => {
@@ -1759,7 +1689,7 @@ export function bootstrapTimetableApp() {
     profile().gapsByDay[activeEditDay] = normalizeGaps(t.apply());
     refreshEverything();
     showToast(
-      `Applied “${t.label}” to ${DAY_SHORT[activeEditDay]}. Undo in the sidebar or press Ctrl+Z.`,
+      `Applied “${t.label}” to ${DAY_SHORT[activeEditDay]}. Undo with Ctrl+Z.`,
       { undo: true },
     );
   };
@@ -1770,9 +1700,16 @@ export function bootstrapTimetableApp() {
     });
 
     document.addEventListener("click", event => {
-      const scrollComposer = event.target.closest("[data-scroll-to-gap-composer]");
-      if (scrollComposer) {
-        els.dayTimeline?.scrollIntoView({ behavior: "smooth", block: "center" });
+      if (event.target.closest("[data-add-default-gap]")) {
+        addDefaultDayGap();
+        return;
+      }
+
+      const previewDayBtn = event.target.closest("[data-preview-day]");
+      if (previewDayBtn) {
+        previewDay = Number(previewDayBtn.dataset.previewDay);
+        renderCalendarPreview();
+        els.previewDayStrip?.querySelector(".chip.active")?.focus();
         return;
       }
 
@@ -1829,7 +1766,7 @@ export function bootstrapTimetableApp() {
         activeEditDay = Number(editGapsDay.dataset.editGapsDay);
         setActiveStep(1);
         refreshEverything();
-        window.scrollTo({ top: 0, behavior: "smooth" });
+        window.scrollTo({ top: 0, behavior: scrollBehavior() });
         return;
       }
 
@@ -1862,7 +1799,7 @@ export function bootstrapTimetableApp() {
       if (fixStep) {
         setActiveStep(Number(fixStep.dataset.fixStep));
         const panel = document.querySelector(`[data-step-panel="${fixStep.dataset.fixStep}"]`);
-        panel?.scrollIntoView({ behavior: "smooth", block: "start" });
+        panel?.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
         return;
       }
 
@@ -1913,42 +1850,52 @@ export function bootstrapTimetableApp() {
       moveTask(fromIndex, toIndex);
     });
 
+    const switchToActiveProfile = () => {
+      activeEditDay = 0;
+      setActiveStep(profile().activeStep || 1);
+      els.keepBuffer.checked = profile().keepBuffer;
+      document.querySelectorAll("[data-style]").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.style === profile().generationStyle);
+      });
+      refreshEverything();
+    };
+
+    // The plan select holds the plans, then New / Rename / Delete (a-build.md, header).
     if (els.profileSelect) {
       els.profileSelect.addEventListener("change", () => {
-        app.activeProfileId = els.profileSelect.value;
-        activeEditDay = 0;
-        setActiveStep(profile().activeStep || 1);
-        els.keepBuffer.checked = profile().keepBuffer;
-        document.querySelectorAll("[data-style]").forEach(btn => {
-          btn.classList.toggle("active", btn.dataset.style === profile().generationStyle);
-        });
-        refreshEverything();
-      });
-    }
-
-    if (els.newProfileBtn) {
-      els.newProfileBtn.addEventListener("click", () => {
-        const name = window.prompt("Name for the new saved plan:", `Schedule ${app.profiles.length + 1}`);
-        if (name === null) return;
-        addProfile(app, name || undefined);
-        activeEditDay = 0;
-        refreshEverything();
-      });
-    }
-
-    if (els.deleteProfileBtn) {
-      els.deleteProfileBtn.addEventListener("click", () => {
-        const prof = profile();
-        if (
-          !window.confirm(
-            `Delete saved plan “${prof.name}”? Export from the sidebar first if you need a backup. This cannot be undone.`,
-          )
-        ) {
+        const value = els.profileSelect.value;
+        if (value === PLAN_NEW) {
+          const name = window.prompt("Name for the new plan:", `Schedule ${app.profiles.length + 1}`);
+          if (name !== null) {
+            addProfile(app, name.trim() || undefined);
+            switchToActiveProfile();
+          } else renderToolbar();
           return;
         }
-        removeProfile(app, app.activeProfileId);
-        activeEditDay = 0;
-        refreshEverything();
+        if (value === PLAN_RENAME) {
+          const prof = profile();
+          const name = window.prompt("Rename this plan:", prof.name);
+          if (name !== null && name.trim()) {
+            prof.name = name.trim().slice(0, 80);
+            refreshEverything();
+          } else renderToolbar();
+          return;
+        }
+        if (value === PLAN_DELETE) {
+          const prof = profile();
+          if (
+            app.profiles.length > 1 &&
+            window.confirm(
+              `Delete the plan “${prof.name}”? Export it first (↓ in the header) if you need a backup. This cannot be undone.`,
+            )
+          ) {
+            removeProfile(app, app.activeProfileId);
+            switchToActiveProfile();
+          } else renderToolbar();
+          return;
+        }
+        app.activeProfileId = value;
+        switchToActiveProfile();
       });
     }
 
@@ -2047,19 +1994,6 @@ export function bootstrapTimetableApp() {
 
     if (els.shareLinkBtn) els.shareLinkBtn.addEventListener("click", () => void copyShareLinkUrl());
 
-    if (els.heroQuickExport && els.exportBtn) {
-      els.heroQuickExport.addEventListener("click", () => els.exportBtn.click());
-    }
-    if (els.heroQuickImport && els.importBtn) {
-      els.heroQuickImport.addEventListener("click", () => els.importBtn.click());
-    }
-    if (els.heroQuickShare) {
-      els.heroQuickShare.addEventListener("click", () => void copyShareLinkUrl());
-    }
-    if (els.heroQuickLinkFile && els.linkSaveBtn) {
-      els.heroQuickLinkFile.addEventListener("click", () => els.linkSaveBtn.click());
-    }
-
     if (els.taskRepeatChips) {
       els.taskRepeatChips.addEventListener("click", e => {
         const btn = e.target.closest("[data-repeat-dow]");
@@ -2106,12 +2040,59 @@ export function bootstrapTimetableApp() {
 
     if (els.undoBtn) els.undoBtn.addEventListener("click", performUndo);
 
-    if (els.backgroundSelect) {
-      els.backgroundSelect.addEventListener("change", () => {
-        app.backgroundId = els.backgroundSelect.value;
+    if (els.backgroundSwatches) {
+      els.backgroundSwatches.addEventListener("click", event => {
+        const sw = event.target.closest("[data-bg]");
+        if (!sw) return;
+        app.backgroundId = sw.dataset.bg;
         applyChrome();
+        renderBackgroundSwatches();
+        els.backgroundSwatches.querySelector(`[data-bg="${sw.dataset.bg}"]`)?.focus();
         saveApp();
       });
+    }
+
+    // With no saved choice the backdrop follows the device; the OS motion setting stops its drift.
+    const onMediaChange = () => {
+      applyChrome();
+      renderBackgroundSwatches();
+    };
+    darkQuery?.addEventListener?.("change", onMediaChange);
+    reducedMotionQuery?.addEventListener?.("change", onMediaChange);
+
+    // Header popovers (Look, ⋯): one open at a time; close on outside click, Escape, or a menu pick.
+    const closePopovers = except => {
+      els.popovers.forEach(d => {
+        if (d !== except) d.open = false;
+      });
+    };
+    els.popovers.forEach(d => {
+      d.addEventListener("toggle", () => {
+        if (d.open) closePopovers(d);
+      });
+      d.querySelectorAll(".menu-item").forEach(item => item.addEventListener("click", () => (d.open = false)));
+    });
+    document.addEventListener("click", event => {
+      // composedPath, not target.closest: a click that re-renders (the swatches) detaches its target.
+      const inside = event.composedPath().some(n => n instanceof Element && n.matches("details.pop"));
+      if (!inside) closePopovers(null);
+    });
+    document.addEventListener("keydown", event => {
+      if (event.key !== "Escape") return;
+      const open = els.popovers.find(d => d.open);
+      if (open) {
+        open.open = false;
+        open.querySelector("summary")?.focus();
+      }
+    });
+
+    if (els.shortcutsBtn && els.shortcutsDialog) {
+      els.shortcutsBtn.addEventListener("click", () => {
+        try {
+          els.shortcutsDialog.showModal();
+        } catch (_) {}
+      });
+      els.shortcutsClose?.addEventListener("click", () => els.shortcutsDialog.close());
     }
 
     if (els.weekStartSelect) {
@@ -2149,16 +2130,6 @@ export function bootstrapTimetableApp() {
     if (els.reduceMotionToggle) {
       els.reduceMotionToggle.addEventListener("change", () => {
         app.reduceMotion = els.reduceMotionToggle.checked;
-        if (app.reduceMotion) app.accentMotion = false;
-        applyChrome();
-        if (els.accentMotionToggle) els.accentMotionToggle.checked = app.accentMotion;
-        saveApp();
-      });
-    }
-
-    if (els.accentMotionToggle) {
-      els.accentMotionToggle.addEventListener("change", () => {
-        app.accentMotion = els.accentMotionToggle.checked && !app.reduceMotion;
         applyChrome();
         saveApp();
       });
@@ -2186,7 +2157,7 @@ export function bootstrapTimetableApp() {
         }));
         profile().gapsByDay[activeEditDay] = normalizeGaps(cloned);
         refreshEverything();
-        showToast(`Copied gaps from ${DAY_SHORT[src]} to ${DAY_SHORT[activeEditDay]}. Undo in the sidebar or Ctrl+Z.`, {
+        showToast(`Copied gaps from ${DAY_SHORT[src]} to ${DAY_SHORT[activeEditDay]}. Undo with Ctrl+Z.`, {
           undo: true,
         });
       });
@@ -2195,13 +2166,13 @@ export function bootstrapTimetableApp() {
     if (els.continueStep12) {
       els.continueStep12.addEventListener("click", () => {
         setActiveStep(2);
-        document.getElementById("step2Panel")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        document.getElementById("step2Panel")?.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
       });
     }
     if (els.continueStep23) {
       els.continueStep23.addEventListener("click", () => {
         setActiveStep(3);
-        document.getElementById("step3Panel")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        document.getElementById("step3Panel")?.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
       });
     }
 
@@ -2211,13 +2182,10 @@ export function bootstrapTimetableApp() {
         els.taskName.value = "";
         els.taskMin.value = "20";
         els.taskMax.value = "40";
-        updateTaskRangeReadout();
-        clearMessage(els.taskMessage);
+            clearMessage(els.taskMessage);
       });
     }
 
-    if (els.taskMin) els.taskMin.addEventListener("input", updateTaskRangeReadout);
-    if (els.taskMax) els.taskMax.addEventListener("input", updateTaskRangeReadout);
 
     if (els.calendarCompactToggle) {
       els.calendarCompactToggle.checked = !!app.calendarCompact;
@@ -2280,7 +2248,7 @@ export function bootstrapTimetableApp() {
     if (els.templateRow) {
       els.templateRow.innerHTML = SCHEDULE_TEMPLATES.map(
         tpl =>
-          `<button type="button" class="template-chip" data-template="${tpl.id}">${escapeHtml(
+          `<button type="button" class="chip" data-template="${tpl.id}">${escapeHtml(
             tpl.label,
           )}</button>`,
       ).join("");
@@ -2290,7 +2258,6 @@ export function bootstrapTimetableApp() {
     document.querySelectorAll("[data-style]").forEach(btn => {
       btn.classList.toggle("active", btn.dataset.style === profile().generationStyle);
     });
-    updateTaskRangeReadout();
     bindCalendarScrollHint();
     setActiveStep(profile().activeStep || 1);
     refreshEverything();

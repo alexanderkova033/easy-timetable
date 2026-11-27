@@ -16,11 +16,11 @@ It suits anyone who wants that kind of lighter setup: students juggling classes 
 
 ## What you get
 
-- **Weekly grid** — Week starts on Monday or Sunday (toolbar). Edit gaps on one day at a time; preview shows all seven columns with real dates once you set plan week. Tasks with a due date only show in columns on or before that day.
+- **Weekly grid** — Week starts on Monday or Sunday (*Look & week*). Edit gaps on one day at a time; preview shows all seven columns with real dates once you set plan week. Tasks with a due date only show in columns on or before that day.
 - **Named timetables** — Multiple profiles (e.g. “Spring term”, “Exam week”) with a dropdown switcher and JSON export/import for backup or moving between browsers.
 - **Templates** — One-click starting layouts: school-style blocks, 9–5 with lunch, short morning focus.
 - **Fit feedback** — Banner plus a short list of issues (too-wide tasks, tight totals) with buttons that jump to the right step.
-- **Accessibility & comfort** — Text size, higher-contrast focus rings, optional reduced motion, optional accent hover motion, and several background themes (including a light “paper” mode).
+- **Accessibility & comfort** — Text size, visible focus rings, Calm motion (also follows the system setting), and 7 backgrounds in the ◐ *Look & week* panel: Dark, Galactic arch, Glasshouse and Velvet hour (dark); Linen, Apricot fog and Inkwell (light). They come from Easy Writing (`src/ui/backgrounds.css`). With no choice saved, the app uses Dark or Linen to match the device.
 
 ## Run locally
 
@@ -48,12 +48,13 @@ npm test
 
 ## Share or back up
 
-Use **Export JSON** in the toolbar. Store the file wherever you like; **Import** loads it back in (you will be asked to confirm replacing current data).
+Use **Export** (↓) in the header. Store the file wherever you like; **Import** loads it back in (you will be asked to confirm replacing current data).
 
 ## Tech notes
 
 - State lives in `localStorage` under the key defined in `src/shared/constants.js`.
-- Older saves (single-day shape) are migrated to per-weekday gaps automatically.
+- Older saves (single-day shape) are migrated to per-weekday gaps automatically. Old background ids map to the new 7 (studio and paper → Linen, midnight → Galactic arch, the rest → Dark), and the old “Flashy UI” setting is dropped.
+- No web fonts: the app uses the system font, so it works offline.
 
 ## Source layout (screaming architecture)
 

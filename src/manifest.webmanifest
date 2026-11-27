@@ -4,8 +4,8 @@
   "description": "Plan a week from free-time gaps and tasks — local, no account.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#f6f7fb",
-  "theme_color": "#f6f7fb",
+  "background_color": "#ede6d4",
+  "theme_color": "#ede6d4",
   "icons": [
     {
       "src": "icons/icon.svg",
