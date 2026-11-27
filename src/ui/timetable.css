@@ -28,6 +28,9 @@ html[data-workshop-bg] {
   --warn-bg: rgba(251, 146, 60, 0.12);
   --danger: #f87171;
   --ok: #5eead4;
+  --sur: rgba(251, 191, 36, 0.13);
+  --sur-line: #fbbf24;
+  --sur-ink: #fde68a;
 
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --r: 8px;
@@ -51,6 +54,9 @@ html[data-workshop-bg="inkwell"] {
   /* a-build gives #0f766e, but that is only 4.6 : 1 on Apricot fog's surface and drops
      under 4.5 once the 10 % tint sits under it; teal-800 keeps 6 : 1 or better. */
   --ok: #115e59;
+  --sur: #fdf1cf;
+  --sur-line: #b45309;
+  --sur-ink: #7a3a06;
 }
 
 /* Linen's own muted (#786e5e) is about 4.4 : 1 on its surface (a-build.md). */
@@ -961,6 +967,62 @@ input[type="checkbox"]:not(.switch):checked {
 .field-with-btn { display: flex; gap: 6px; align-items: center; }
 .form-actions { display: flex; gap: 8px; }
 
+/* ===== Step 2 · Tasks · Ideas tabs (a-build.md; design/surprise.md) ===== */
+.tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 16px;
+}
+.tab {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: none;
+  color: var(--muted);
+  padding: 8px 12px;
+  font-weight: 600;
+}
+.tab:hover { color: var(--ink); }
+.tab.active { color: var(--ink); border-bottom-color: var(--theme-accent); }
+.tab span { font-weight: 400; color: var(--muted); }
+
+.ideas-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.add-ideas { flex: none; }
+.add-ideas > summary { list-style: none; cursor: pointer; }
+.add-ideas > summary::-webkit-details-marker { display: none; }
+.add-ideas .pop-panel { left: 0; right: auto; min-width: 180px; }
+.ideas-head .add-ideas .pop-panel { left: auto; right: 0; }
+
+.chip-sm { padding: 2px 10px; font-size: 0.83rem; }
+.chip-add { border-style: dashed; color: var(--muted); }
+
+.tag-list { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.tag {
+  display: inline-block;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0 8px;
+  font-size: 0.75rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.tag-new { border-color: var(--sur-line); color: var(--sur-ink); background: var(--sur); vertical-align: 1px; }
+
+.idea-edit { display: grid; gap: 10px; padding: 10px 0; }
+
+.empty.dashed {
+  border: 1px dashed var(--ctl);
+  border-radius: var(--r);
+  padding: 16px;
+}
+
 /* ===== Step 3 · Plan ===== */
 .plan-grid {
   display: grid;
@@ -1047,6 +1109,78 @@ input[type="checkbox"]:not(.switch):checked {
 }
 .lg-free { background: var(--free); border: 1px solid var(--free-line); }
 .lg-task { background: var(--task); }
+.lg-sur { background: var(--sur); border: 1.5px dashed var(--sur-line); }
+
+/* Surprises card */
+.surprise-body { margin-top: 10px; display: grid; gap: 10px; justify-items: start; }
+.surprise-body > p { font-size: 0.93rem; }
+.theme-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.93rem; }
+
+/* Surprise block: amber, dashed, ✦ (design/surprise.md) */
+.blk.sur {
+  left: 7px;
+  right: 7px;
+  background: var(--sur);
+  border: 1.5px dashed var(--sur-line);
+  color: var(--sur-ink);
+  cursor: pointer;
+}
+.blk .acts {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: none;
+  gap: 3px;
+}
+.blk.sur:hover .acts,
+.blk.sur:focus-within .acts { display: flex; }
+.blk.sur:hover,
+.blk.sur:focus-within { padding-right: 50px; }
+.act {
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--sur-line);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.72rem;
+  line-height: 1;
+}
+@media (hover: none) {
+  .blk.sur .acts { display: none !important; }
+  .blk.sur:hover, .blk.sur:focus-within { padding-right: 6px; }
+}
+
+/* Day headers name the day's theme while surprises are on */
+.dh-btn {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: none;
+  color: inherit;
+  padding: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.dh-btn:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.dh .th {
+  display: block;
+  color: var(--sur-ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+html[data-workshop-bg] .dh.today .dh-btn b { text-decoration: underline 2px var(--theme-accent); text-underline-offset: 4px; }
+
+.theme-pop { width: 300px; display: grid; gap: 10px; }
+.theme-pop .sheet-actions { margin-top: 0; }
+.theme-pop .input { width: 100%; }
+
+.surprise-line .s { color: var(--sur-ink); font-weight: 600; }
 
 .week-tools {
   display: flex;
@@ -1225,6 +1359,20 @@ input[type="checkbox"]:not(.switch):checked {
     min-width: 0;
   }
   .daystrip .chip.has-gaps::after { width: 4px; height: 4px; }
+  .daystrip .chip.has-sur::after {
+    content: "✦";
+    width: auto;
+    height: auto;
+    background: none;
+    font-size: 9px;
+    line-height: 1;
+    color: var(--sur-ink);
+  }
+  .daystrip .chip.active.has-sur::after { color: var(--on-fill); }
+  .ideas-head { flex-direction: column; }
+  .ideas-head .add-ideas .pop-panel { left: 0; right: auto; }
+  .idea-row { flex-wrap: wrap; }
+  .theme-pop { width: auto; }
   .calendar-grid .calendar-week-head { grid-template-columns: var(--rail) minmax(0, 1fr); }
   .calendar-grid .week-columns { grid-template-columns: minmax(0, 1fr); }
   .calendar-grid .dh:not(.is-picked),

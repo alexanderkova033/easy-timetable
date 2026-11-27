@@ -16,6 +16,18 @@ import {
   toISODateOnlyLocal,
 } from "../week-plan/plan-week.js";
 import { computeWeekSurprises } from "../surprise/week-surprises.js";
+import { ACTIVITY_CATALOGUE, ACTIVITY_TAGS } from "../surprise/activity-catalogue.js";
+import {
+  suggestIdeas,
+  addIdeasToPool,
+  normalizePoolItem,
+  normalizeTags,
+  POOL_MIN_MINUTES,
+  POOL_MAX_MINUTES,
+} from "../surprise/activity-pool.js";
+import { setDayTheme, setWeekTheme, themeForDay } from "../surprise/themes.js";
+import { rerollSurprise, dismissSurprise, restoreSurprise, freeSegmentsAfterPlan } from "../surprise/surprise.js";
+import { summarizeWeekSurprises, recentThemes, tagChoices } from "../surprise/surprise-summary.js";
 import { computeWeekPreviews, orderedWeekdayIndices } from "../week-plan/week-plan.js";
 import { buildICSWeekCalendar, formatWeekPlanPlainText } from "../export/week-export.js";
 import { computeWeekFitDiagnostics } from "../week-plan/fit-diagnostics.js";
@@ -217,12 +229,32 @@ export function bootstrapTimetableApp() {
     weekTitle: document.getElementById("weekTitle"),
     previewDayStrip: document.getElementById("previewDayStrip"),
     blockSheet: document.getElementById("blockSheet"),
+    tasksTab: document.getElementById("tasksTab"),
+    ideasTab: document.getElementById("ideasTab"),
+    ideaCount: document.getElementById("ideaCount"),
+    ideaForm: document.getElementById("ideaForm"),
+    ideaName: document.getElementById("ideaName"),
+    ideaMin: document.getElementById("ideaMin"),
+    ideaMax: document.getElementById("ideaMax"),
+    ideaTags: document.getElementById("ideaTags"),
+    ideaMessage: document.getElementById("ideaMessage"),
+    ideaList: document.getElementById("ideaList"),
+    ideaListMeta: document.getElementById("ideaListMeta"),
+    surpriseToggle: document.getElementById("surpriseToggle"),
+    surpriseBody: document.getElementById("surpriseBody"),
+    legendSurprise: document.getElementById("legendSurprise"),
+    themePop: document.getElementById("themePop"),
+    themePopTitle: document.getElementById("themePopTitle"),
+    themePopClose: document.getElementById("themePopClose"),
+    themeName: document.getElementById("themeName"),
+    themeTags: document.getElementById("themeTags"),
+    themeSave: document.getElementById("themeSave"),
+    themeClear: document.getElementById("themeClear"),
     blockSheetTitle: document.getElementById("blockSheetTitle"),
     blockSheetWhen: document.getElementById("blockSheetWhen"),
     blockSheetNote: document.getElementById("blockSheetNote"),
     blockSheetActions: document.getElementById("blockSheetActions"),
     blockSheetClose: document.getElementById("blockSheetClose"),
-    popovers: [...document.querySelectorAll("details.pop")],
   };
 
   let draggedTaskId = null;
@@ -1047,13 +1079,14 @@ export function bootstrapTimetableApp() {
     return 0;
   };
 
-  const renderPreviewDayStrip = (order, picked) => {
+  const renderPreviewDayStrip = (order, picked, surpriseDays = new Set()) => {
     if (!els.previewDayStrip) return;
     els.previewDayStrip.innerHTML = order
       .map(dayIdx => {
         const on = dayIdx === picked;
         const has = profile().gapsByDay[dayIdx].length > 0;
-        return `<button type="button" role="tab" class="chip${on ? " active" : ""}${has ? " has-gaps" : ""}" aria-selected="${on}" data-preview-day="${dayIdx}">${DAY_SHORT[dayIdx]}</button>`;
+        const sur = surpriseDays.has(dayIdx);
+        return `<button type="button" role="tab" class="chip${on ? " active" : ""}${sur ? " has-sur" : has ? " has-gaps" : ""}" aria-selected="${on}" data-preview-day="${dayIdx}"${sur ? ` aria-label="${DAY_SHORT[dayIdx]}, has a surprise"` : ""}>${DAY_SHORT[dayIdx]}</button>`;
       })
       .join("");
   };
@@ -1144,6 +1177,7 @@ export function bootstrapTimetableApp() {
     });
 
     closeBlockSheet();
+    closeThemePop();
     previewBlocks = [];
     if (els.weekTitle) {
       els.weekTitle.textContent = planMonday ? `Week of ${formatShortPlanDay(planMonday)}` : "Week";
@@ -1164,6 +1198,11 @@ export function bootstrapTimetableApp() {
     const hh = getHourHeight();
     const totalHeight = (endHour - startHour) * hh;
     const todayISO = toISODateOnlyLocal(new Date());
+    // Surprises: the engine draws (and we save) any new picks; past days are never filled.
+    const surprisesOn = p.surpriseOn === true;
+    const surprises = weekSurprisesFor(p, order, previewsByDay, planMonday);
+    const surpriseDays = new Set(order.filter(d => surprises.get(d)?.block));
+    renderPreviewDayStrip(order, previewDay, surpriseDays);
 
     const labels = [];
     const hourLines = [];
@@ -1214,10 +1253,20 @@ export function bootstrapTimetableApp() {
           })
           .join("");
 
+        const sur = surprises.get(dayIdx)?.block;
+        let surpriseBlock = "";
+        if (sur) {
+          const top = topForMinutes(sur.startMinutes, startHour) + 1;
+          const height = Math.max(4, ((sur.endMinutes - sur.startMinutes) / 60) * hh - 2);
+          const time = `${sur.start}–${sur.end}`;
+          const tip = escapeAttr(`Surprise: ${sur.name} · ${time}${sur.theme ? ` · ${sur.theme}` : ""}`);
+          const i = addBlock({ kind: "surprise", dayIdx, dayISO, name: sur.name, start: sur.start, end: sur.end, startMinutes: sur.startMinutes, endMinutes: sur.endMinutes, note: `A suggestion from your ideas${sur.theme ? ` · ${sur.theme}` : ""}` });
+          surpriseBlock = `<div class="blk sur${blockSizeClass(height)}" data-block="${i}" data-sur-day="${dayISO}" tabindex="0" role="button" aria-label="${tip}" style="top:${top}px;height:${height}px" title="${tip}">${weekBlockLabel(height, `✦ ${sur.name}`, time)}<span class="acts"><button type="button" class="act" data-sur-reroll="${dayISO}" title="Reroll" aria-label="Reroll ${escapeAttr(sur.name)}">↻</button><button type="button" class="act" data-sur-remove="${dayISO}" title="Remove" aria-label="Remove ${escapeAttr(sur.name)}">✕</button></span></div>`;
+        }
         const empty = gaps.length ? "" : '<div class="empty-day">No free time</div>';
         return `
           <div class="week-col${dayIdx === previewDay ? " is-picked" : ""}" data-day="${dayIdx}" aria-label="${DAY_LONG[dayIdx]}">
-            <div class="week-col-track" style="height:${totalHeight}px">${gapBlocks}${taskBlocks}${empty}</div>
+            <div class="week-col-track" style="height:${totalHeight}px">${gapBlocks}${taskBlocks}${surpriseBlock}${empty}</div>
           </div>`;
       })
       .join("");
@@ -1228,7 +1277,12 @@ export function bootstrapTimetableApp() {
         const isToday = iso != null && iso === todayISO;
         const dayNum = iso ? ` ${Number(iso.slice(8, 10))}` : "";
         const cls = `dh${isToday ? " today" : ""}${dayIdx === previewDay ? " is-picked" : ""}`;
-        return `<div class="${cls}" data-day="${dayIdx}"><b>${DAY_SHORT[dayIdx]}${dayNum}</b>${isToday ? "<span>Today</span>" : ""}</div>`;
+        const inner = `<b>${DAY_SHORT[dayIdx]}${dayNum}</b>${isToday ? "<span>Today</span>" : ""}`;
+        if (!surprisesOn || !iso) return `<div class="${cls}" data-day="${dayIdx}">${inner}</div>`;
+        // While surprises are on, a day header names the day's theme (a day theme beats the week's).
+        const theme = themeForDay(p.themes, iso, planMonday);
+        const th = theme ? `<span class="th">✦ ${escapeHtml(theme.name)}</span>` : "";
+        return `<div class="${cls}" data-day="${dayIdx}"><button type="button" class="dh-btn" data-theme-day="${dayIdx}" title="Name this day" aria-label="${DAY_LONG[dayIdx]}${theme ? `, theme ${escapeAttr(theme.name)}` : ""}: name this day">${inner}${th}</button></div>`;
       })
       .join("");
 
@@ -1247,13 +1301,35 @@ export function bootstrapTimetableApp() {
       </div>
     `;
 
+    const summary = summarizeWeekSurprises({
+      enabled: surprisesOn,
+      poolSize: p.activityPool.length,
+      todayISO,
+      days: order.map(dayIdx => {
+        const dayISO = planMonday != null ? planDayISOForWeekdayIndex(planMonday, dayIdx) : null;
+        const gaps = p.gapsByDay[dayIdx];
+        const left = gaps.length
+          ? freeSegmentsAfterPlan(gaps, previewsByDay.get(dayIdx)?.scheduled ?? [], p.keepBuffer).reduce((m, seg) => m + seg.end - seg.start, 0)
+          : 0;
+        return {
+          dayIdx,
+          dayLabel: DAY_SHORT[dayIdx],
+          dayISO,
+          result: surprises.get(dayIdx),
+          freeMinutesLeft: left,
+          themeName: dayISO ? themeForDay(p.themes, dayISO, planMonday)?.name ?? null : null,
+        };
+      }),
+    });
+    const surpriseLine = surpriseSummaryHtml(summary);
+
     const firstPlan = order.map(d => previewsByDay.get(d)).find(Boolean);
     if (!firstPlan || !p.tasks.length) {
-      els.previewSummary.innerHTML = '<p class="muted">Add tasks to see them placed into your free time.</p>';
+      els.previewSummary.innerHTML = surpriseLine || '<p class="muted">Add tasks to see them placed into your free time.</p>';
       els.unscheduledList.innerHTML = "";
       return;
     }
-    els.previewSummary.innerHTML = "";
+    els.previewSummary.innerHTML = surpriseLine;
 
     const notPlaced = order.flatMap(dayIdx =>
       (previewsByDay.get(dayIdx)?.unscheduled ?? []).map(task => ({ day: DAY_SHORT[dayIdx], dayIdx, task })),
@@ -1423,6 +1499,483 @@ export function bootstrapTimetableApp() {
     } catch (_) {}
   };
 
+  // ===== Ideas (step 2) and surprises (step 3): design/surprise.md =====
+  // The rules live in src/surprise/; this only shows them and records the owner's choices.
+  let taskTab = "tasks";
+  let editingIdeaId = null;
+  const newIdeaIds = new Set(); // rows added this visit carry a "New" tag
+  const extraTags = []; // tags made with "+ tag" this visit
+  let composerTags = new Set();
+  let editTags = new Set();
+  let themeTarget = null; // { scope: "day", dayISO, dayIdx } | { scope: "week", mondayISO }
+  let themeTags = new Set();
+
+  const clonePool = pool => pool.map(a => ({ ...a, tags: [...a.tags] }));
+  const allTags = () => tagChoices(ACTIVITY_TAGS, profile().activityPool, extraTags);
+  const planMondayISO = () =>
+    normalizePlanWeekMondayISO(app.planWeekMonday) ?? mondayISOFOrCurrentWeek();
+
+  const tagChipsHtml = (selected, attr) =>
+    allTags()
+      .map(
+        t =>
+          `<button type="button" class="chip chip-sm${selected.has(t) ? " active" : ""}" ${attr}="${escapeAttr(t)}" aria-pressed="${selected.has(t)}">${escapeHtml(t)}</button>`,
+      )
+      .join("") + `<button type="button" class="chip chip-sm chip-add" ${attr}-new>+ tag</button>`;
+
+  const addIdeasMenuHtml = () =>
+    `<details class="pop add-ideas"><summary class="btn">Add 3 ideas ▾</summary><div class="pop-panel menu" role="menu" aria-label="Add 3 ideas"><button type="button" role="menuitem" class="menu-item" data-add-ideas="random">Random</button><button type="button" role="menuitem" class="menu-item" data-add-ideas="similar">Like mine</button></div></details>`;
+
+  const askNewTag = () => {
+    const raw = window.prompt("New tag (one word, e.g. chess):", "");
+    const tag = raw == null ? null : normalizeTags([raw])[0];
+    if (tag && !allTags().includes(tag)) extraTags.push(tag);
+    return tag ?? null;
+  };
+
+  const minutesFrom = (minEl, maxEl, fallbackMin, fallbackMax) => {
+    let min = Number(minEl?.value);
+    let max = Number(maxEl?.value);
+    if (!Number.isFinite(min)) min = fallbackMin;
+    if (!Number.isFinite(max)) max = fallbackMax;
+    min = clamp(Math.round(min / 5) * 5, POOL_MIN_MINUTES, POOL_MAX_MINUTES);
+    max = clamp(Math.round(max / 5) * 5, POOL_MIN_MINUTES, POOL_MAX_MINUTES);
+    return min > max ? [max, min] : [min, max];
+  };
+
+  const setTaskTab = tab => {
+    taskTab = tab === "ideas" ? "ideas" : "tasks";
+    renderIdeasTab();
+  };
+
+  const renderIdeasTab = () => {
+    const pool = profile().activityPool;
+    if (els.ideaCount) els.ideaCount.textContent = `(${pool.length})`;
+    const ideas = taskTab === "ideas";
+    if (els.tasksTab) els.tasksTab.hidden = ideas;
+    if (els.ideasTab) els.ideasTab.hidden = !ideas;
+    document.querySelectorAll("[data-task-tab]").forEach(b => {
+      const on = b.dataset.taskTab === taskTab;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-selected", on ? "true" : "false");
+      b.tabIndex = on ? 0 : -1;
+    });
+    if (els.ideaTags) els.ideaTags.innerHTML = tagChipsHtml(composerTags, "data-idea-tag");
+    const slot = document.querySelector("[data-add-ideas-menu]");
+    if (slot) slot.innerHTML = pool.length ? addIdeasMenuHtml() : "";
+    if (els.ideaListMeta) els.ideaListMeta.textContent = pool.length ? String(pool.length) : "";
+    if (!els.ideaList) return;
+    if (!pool.length) {
+      els.ideaList.innerHTML = `<div class="empty dashed"><p>No ideas yet. Write your own, or let the app suggest some.</p>${addIdeasMenuHtml()}</div>`;
+      return;
+    }
+    els.ideaList.innerHTML = pool
+      .map(item => {
+        if (item.id === editingIdeaId) {
+          return `
+      <div class="row idea-edit" data-idea-editing="${escapeAttr(item.id)}">
+        <div class="form-row">
+          <div class="field field-grow"><label for="ideaEditName">Idea</label><input id="ideaEditName" class="input" type="text" maxlength="120" value="${escapeAttr(item.name)}"></div>
+          <div class="field field-num"><label for="ideaEditMin">Min minutes</label><input id="ideaEditMin" class="input" type="number" min="5" max="240" step="5" value="${item.min}"></div>
+          <div class="field field-num"><label for="ideaEditMax">Max minutes</label><input id="ideaEditMax" class="input" type="number" min="5" max="240" step="5" value="${item.max}"></div>
+          <div class="form-actions"><button type="button" class="btn" data-idea-cancel>Cancel</button><button type="button" class="btn primary" data-idea-save>Save</button></div>
+        </div>
+        <div class="chips">${tagChipsHtml(editTags, "data-idea-edit-tag")}</div>
+      </div>`;
+        }
+        const tags = item.tags.map(t => `<span class="tag">${escapeHtml(t)}</span>`).join("");
+        return `
+      <div class="row idea-row">
+        <span class="row-main">${escapeHtml(item.name)}${newIdeaIds.has(item.id) ? ' <span class="tag tag-new">New</span>' : ""}<small>${item.min}–${item.max} min</small>${tags ? `<span class="tag-list">${tags}</span>` : ""}</span>
+        <span class="row-actions">
+          <button type="button" class="btn btn-sm" data-idea-edit="${escapeAttr(item.id)}">Edit</button>
+          <button type="button" class="btn btn-sm danger" data-idea-delete="${escapeAttr(item.id)}">Delete</button>
+        </span>
+      </div>`;
+      })
+      .join("");
+  };
+
+  const addIdeaFromComposer = () => {
+    const p = profile();
+    const name = els.ideaName.value.trim();
+    if (!name) {
+      setMessage(els.ideaMessage, "Give the idea a name.", "error");
+      return;
+    }
+    if (p.activityPool.some(a => a.name.trim().toLowerCase() === name.toLowerCase())) {
+      setMessage(els.ideaMessage, "You already have that idea.", "error");
+      return;
+    }
+    const [min, max] = minutesFrom(els.ideaMin, els.ideaMax, 20, 45);
+    const item = normalizePoolItem({ name, min, max, tags: [...composerTags] });
+    if (!item) return;
+    pushUndo({ kind: "pool", pool: clonePool(p.activityPool) });
+    p.activityPool = [...p.activityPool, item];
+    newIdeaIds.add(item.id);
+    els.ideaName.value = "";
+    composerTags = new Set();
+    clearMessage(els.ideaMessage);
+    refreshEverything();
+    els.ideaName.focus();
+  };
+
+  const addSuggestedIdeas = mode => {
+    const p = profile();
+    const { ideas, fellBack } = suggestIdeas(p.activityPool, ACTIVITY_CATALOGUE, { mode, count: 3 });
+    if (!ideas.length) {
+      showToast("You have every idea from the built-in list.");
+      return;
+    }
+    pushUndo({ kind: "pool", pool: clonePool(p.activityPool) });
+    const before = new Set(p.activityPool.map(a => a.id));
+    p.activityPool = addIdeasToPool(p.activityPool, ideas);
+    p.activityPool.forEach(a => {
+      if (!before.has(a.id)) newIdeaIds.add(a.id);
+    });
+    const added = p.activityPool.length - before.size;
+    refreshEverything();
+    showToast(
+      fellBack
+        ? "No tags to match yet, so these are random"
+        : `Added ${added} idea${added === 1 ? "" : "s"}`,
+      { undo: true },
+    );
+  };
+
+  const deleteIdea = id => {
+    const p = profile();
+    const item = p.activityPool.find(a => a.id === id);
+    if (!item) return;
+    pushUndo({ kind: "pool", pool: clonePool(p.activityPool) });
+    p.activityPool = p.activityPool.filter(a => a.id !== id);
+    if (editingIdeaId === id) editingIdeaId = null;
+    refreshEverything();
+    showToast(`Deleted “${item.name}”`, { undo: true });
+  };
+
+  const saveIdeaEdit = () => {
+    const p = profile();
+    const item = p.activityPool.find(a => a.id === editingIdeaId);
+    if (!item) {
+      editingIdeaId = null;
+      renderIdeasTab();
+      return;
+    }
+    const nameEl = document.getElementById("ideaEditName");
+    const name = nameEl?.value.trim();
+    if (!name) {
+      nameEl?.focus();
+      return;
+    }
+    const [min, max] = minutesFrom(document.getElementById("ideaEditMin"), document.getElementById("ideaEditMax"), item.min, item.max);
+    const next = normalizePoolItem({ ...item, name, min, max, tags: [...editTags] });
+    pushUndo({ kind: "pool", pool: clonePool(p.activityPool) });
+    p.activityPool = p.activityPool.map(a => (a.id === item.id ? next : a));
+    editingIdeaId = null;
+    refreshEverything();
+    els.ideaList?.querySelector(`[data-idea-edit="${CSS.escape(item.id)}"]`)?.focus();
+  };
+
+  const openIdeasTab = ({ tags = null } = {}) => {
+    if (tags) composerTags = new Set(tags);
+    taskTab = "ideas";
+    setActiveStep(2);
+    renderIdeasTab();
+    els.ideasTab?.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
+    els.ideaName?.focus({ preventScroll: true });
+  };
+
+  const renderSurpriseCard = () => {
+    const p = profile();
+    if (els.surpriseToggle) els.surpriseToggle.checked = p.surpriseOn;
+    if (els.legendSurprise) els.legendSurprise.hidden = !p.surpriseOn;
+    if (!els.surpriseBody) return;
+    if (!p.surpriseOn) {
+      els.surpriseBody.innerHTML =
+        '<p class="muted">Turn on and the app puts one idea a day into your free time. You can reroll or remove it.</p>';
+      return;
+    }
+    if (!p.activityPool.length) {
+      els.surpriseBody.innerHTML = `<p>No ideas yet.</p>${addIdeasMenuHtml()}`;
+      return;
+    }
+    const monday = planMondayISO();
+    const current = p.themes.weeks[monday] ?? null;
+    const recent = recentThemes(p.themes);
+    const currentIdx = current ? recent.findIndex(t => t.name.toLowerCase() === current.name.toLowerCase()) : -1;
+    const options = [
+      `<option value="">none</option>`,
+      ...recent.map((t, i) => `<option value="r:${i}"${i === currentIdx ? " selected" : ""}>${escapeHtml(t.name)}</option>`),
+      `<option value="__new">New theme…</option>`,
+    ].join("");
+    els.surpriseBody.innerHTML = `
+      <label class="theme-row" for="weekThemeSelect"><span>Theme this week</span>
+        <select id="weekThemeSelect" class="input input-sm">${options}</select></label>
+      <p class="muted">From ${p.activityPool.length} idea${p.activityPool.length === 1 ? "" : "s"} · <button type="button" class="link-btn" data-edit-ideas>Edit ideas</button></p>`;
+    const sel = document.getElementById("weekThemeSelect");
+    if (sel && currentIdx < 0) sel.value = "";
+  };
+
+  // ---- Theme popover: "Name this day" from a day header, or a new week theme ----
+  const closeThemePop = ({ restoreFocus = false } = {}) => {
+    if (!els.themePop || els.themePop.hidden) return;
+    els.themePop.hidden = true;
+    const target = themeTarget;
+    themeTarget = null;
+    if (restoreFocus && target?.scope === "day") {
+      els.calendarGrid.querySelector(`[data-theme-day="${target.dayIdx}"]`)?.focus();
+    }
+  };
+
+  const openThemePop = (target, anchorEl) => {
+    const p = profile();
+    themeTarget = target;
+    const existing =
+      target.scope === "day" ? p.themes.days[target.dayISO] ?? null : p.themes.weeks[target.mondayISO] ?? null;
+    themeTags = new Set(existing?.tags ?? []);
+    els.themePopTitle.textContent =
+      target.scope === "day"
+        ? `Name this day · ${DAY_SHORT[target.dayIdx]} ${formatShortPlanDay(target.dayISO)}`
+        : "Theme this week";
+    els.themeName.value = existing?.name ?? "";
+    els.themeTags.innerHTML = tagChipsHtml(themeTags, "data-theme-tag");
+    els.themeClear.hidden = !existing;
+    closeBlockSheet();
+    els.themePop.hidden = false;
+    if (anchorEl && els.calendarGrid.contains(anchorEl)) {
+      const sheet = els.themePop;
+      const card = sheet.offsetParent ?? sheet.parentElement;
+      if (phoneQuery?.matches) {
+        sheet.style.top = "";
+        sheet.style.left = "";
+      } else {
+        const c = card.getBoundingClientRect();
+        const r = anchorEl.getBoundingClientRect();
+        sheet.style.left = `${Math.max(8, Math.min(r.left - c.left, c.width - sheet.offsetWidth - 8))}px`;
+        sheet.style.top = `${r.bottom - c.top + 6}px`;
+      }
+    } else if (!phoneQuery?.matches) {
+      els.themePop.style.left = "8px";
+      els.themePop.style.top = "48px";
+    } else {
+      els.themePop.style.top = "";
+      els.themePop.style.left = "";
+    }
+    els.themeName.focus({ preventScroll: true });
+  };
+
+  const saveTheme = clear => {
+    const p = profile();
+    const t = themeTarget;
+    if (!t) return;
+    const theme = clear ? null : { name: els.themeName.value, tags: [...themeTags] };
+    p.themes =
+      t.scope === "day" ? setDayTheme(p.themes, t.dayISO, theme) : setWeekTheme(p.themes, t.mondayISO, theme);
+    closeThemePop();
+    refreshEverything();
+    if (t.scope === "day") els.calendarGrid.querySelector(`[data-theme-day="${t.dayIdx}"]`)?.focus();
+  };
+
+  // ---- Surprise actions (block buttons, the block sheet and the summary line) ----
+  const focusSurprise = (dayISO, { openSheet = false } = {}) => {
+    const i = previewBlocks.findIndex(b => b.kind === "surprise" && b.dayISO === dayISO);
+    const el = i >= 0 ? els.calendarGrid.querySelector(`[data-block="${i}"]`) : null;
+    if (!el) return;
+    if (openSheet) openBlockSheet(i, el);
+    else el.focus();
+  };
+
+  const surpriseAction = (kind, dayISO, { fromSheet = false } = {}) => {
+    const p = profile();
+    if (kind === "reroll") {
+      p.surprisesByDay = rerollSurprise(p.surprisesByDay, dayISO);
+      refreshEverything();
+      focusSurprise(dayISO, { openSheet: fromSheet });
+    } else if (kind === "remove") {
+      pushUndo({ kind: "surprises", record: { ...p.surprisesByDay } });
+      p.surprisesByDay = dismissSurprise(p.surprisesByDay, dayISO);
+      refreshEverything();
+      els.previewSummary?.querySelector(`[data-sur-restore="${dayISO}"]`)?.focus();
+    } else if (kind === "restore") {
+      p.surprisesByDay = restoreSurprise(p.surprisesByDay, dayISO);
+      refreshEverything();
+      focusSurprise(dayISO);
+    }
+  };
+
+  blockSheetActions.surprise = b =>
+    `<button type="button" class="btn btn-sm" data-sur-reroll="${b.dayISO}" data-from-sheet>↻ Reroll</button><button type="button" class="btn btn-sm" data-sur-remove="${b.dayISO}" data-from-sheet>✕ Remove</button>`;
+
+  /** The summary line under the preview (surprise.md, "States"). */
+  const surpriseSummaryHtml = sum => {
+    if (!sum) return "";
+    const notes = sum.notes.map(n => {
+      if (n.kind === "removed")
+        return `${n.dayLabel}: removed (<button type="button" class="link-btn" data-sur-restore="${n.dayISO}">Restore</button>)`;
+      if (n.kind === "no-match")
+        return `${n.dayLabel}: no ideas match “${escapeHtml(n.theme)}” · <button type="button" class="link-btn" data-add-theme-idea="${n.dayISO}">Add one</button>`;
+      if (n.kind === "nothing-fits") return `${n.dayLabel}: nothing fits`;
+      return `${n.dayLabel}: no free time left`;
+    });
+    return `<p class="muted surprise-line">Surprises on <span class="s">${sum.withSurprise} of ${sum.of} day${sum.of === 1 ? "" : "s"}</span>${notes.length ? ` · ${notes.join(" · ")}` : ""}</p>`;
+  };
+
+  const bindIdeaEvents = () => {
+    els.ideaForm?.addEventListener("submit", event => {
+      event.preventDefault();
+      addIdeaFromComposer();
+    });
+    els.surpriseToggle?.addEventListener("change", () => {
+      profile().surpriseOn = els.surpriseToggle.checked;
+      refreshEverything();
+    });
+    document.addEventListener("change", event => {
+      if (event.target.id !== "weekThemeSelect") return;
+      const p = profile();
+      const v = event.target.value;
+      const monday = planMondayISO();
+      if (v === "__new") {
+        openThemePop({ scope: "week", mondayISO: monday }, null);
+        event.target.value = "";
+        return;
+      }
+      const recent = recentThemes(p.themes);
+      p.themes = setWeekTheme(p.themes, monday, v.startsWith("r:") ? recent[Number(v.slice(2))] : null);
+      refreshEverything();
+      document.getElementById("weekThemeSelect")?.focus();
+    });
+    els.themeSave?.addEventListener("click", () => saveTheme(false));
+    els.themeClear?.addEventListener("click", () => saveTheme(true));
+    els.themePopClose?.addEventListener("click", () => closeThemePop({ restoreFocus: true }));
+    els.themeName?.addEventListener("keydown", event => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        saveTheme(false);
+      }
+    });
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape" && els.themePop && !els.themePop.hidden) closeThemePop({ restoreFocus: true });
+    });
+    document.addEventListener("pointerdown", event => {
+      if (!els.themePop || els.themePop.hidden) return;
+      const path = event.composedPath();
+      if (path.includes(els.themePop) || path.some(n => n instanceof Element && n.matches("[data-theme-day], #weekThemeSelect"))) return;
+      closeThemePop();
+    });
+    // Arrow keys move between the two tabs.
+    document.querySelector(".tabs")?.addEventListener("keydown", event => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      setTaskTab(taskTab === "tasks" ? "ideas" : "tasks");
+      document.querySelector(`[data-task-tab="${taskTab}"]`)?.focus();
+    });
+  };
+
+  /** Clicks for ideas and surprises; returns true when handled. Runs before the block-sheet click. */
+  const onIdeaClick = event => {
+    const t = event.target;
+    const tab = t.closest("[data-task-tab]");
+    if (tab) {
+      setTaskTab(tab.dataset.taskTab);
+      return true;
+    }
+    const add = t.closest("[data-add-ideas]");
+    if (add) {
+      add.closest("details")?.removeAttribute("open");
+      addSuggestedIdeas(add.dataset.addIdeas);
+      return true;
+    }
+    const reroll = t.closest("[data-sur-reroll]");
+    if (reroll) {
+      surpriseAction("reroll", reroll.dataset.surReroll, { fromSheet: reroll.hasAttribute("data-from-sheet") });
+      return true;
+    }
+    const remove = t.closest("[data-sur-remove]");
+    if (remove) {
+      surpriseAction("remove", remove.dataset.surRemove);
+      return true;
+    }
+    const restore = t.closest("[data-sur-restore]");
+    if (restore) {
+      surpriseAction("restore", restore.dataset.surRestore);
+      return true;
+    }
+    const themeDay = t.closest("[data-theme-day]");
+    if (themeDay) {
+      const dayIdx = Number(themeDay.dataset.themeDay);
+      openThemePop({ scope: "day", dayIdx, dayISO: planDayISOForWeekdayIndex(planMondayISO(), dayIdx) }, themeDay);
+      return true;
+    }
+    if (t.closest("[data-edit-ideas]")) {
+      openIdeasTab();
+      return true;
+    }
+    const addThemeIdea = t.closest("[data-add-theme-idea]");
+    if (addThemeIdea) {
+      const theme = themeForDay(profile().themes, addThemeIdea.dataset.addThemeIdea, planMondayISO());
+      openIdeasTab({ tags: theme?.tags ?? [] });
+      return true;
+    }
+    const ideaEdit = t.closest("[data-idea-edit]");
+    if (ideaEdit) {
+      const item = profile().activityPool.find(a => a.id === ideaEdit.dataset.ideaEdit);
+      if (item) {
+        editingIdeaId = item.id;
+        editTags = new Set(item.tags);
+        renderIdeasTab();
+        document.getElementById("ideaEditName")?.focus();
+      }
+      return true;
+    }
+    const ideaDelete = t.closest("[data-idea-delete]");
+    if (ideaDelete) {
+      deleteIdea(ideaDelete.dataset.ideaDelete);
+      return true;
+    }
+    if (t.closest("[data-idea-save]")) {
+      saveIdeaEdit();
+      return true;
+    }
+    if (t.closest("[data-idea-cancel]")) {
+      const id = editingIdeaId;
+      editingIdeaId = null;
+      renderIdeasTab();
+      if (id) els.ideaList?.querySelector(`[data-idea-edit="${CSS.escape(id)}"]`)?.focus();
+      return true;
+    }
+    // Tag chips: the composer, the row being edited, and the theme popover each keep their own set.
+    const chipSets = [
+      ["data-idea-tag", () => composerTags, () => (els.ideaTags.innerHTML = tagChipsHtml(composerTags, "data-idea-tag")), els.ideaTags],
+      ["data-idea-edit-tag", () => editTags, () => {
+        const box = els.ideaList?.querySelector(".idea-edit .chips");
+        if (box) box.innerHTML = tagChipsHtml(editTags, "data-idea-edit-tag");
+      }, null],
+      ["data-theme-tag", () => themeTags, () => (els.themeTags.innerHTML = tagChipsHtml(themeTags, "data-theme-tag")), els.themeTags],
+    ];
+    for (const [attr, getSet, rerender] of chipSets) {
+      const newBtn = t.closest(`[${attr}-new]`);
+      const chip = newBtn ? null : t.closest(`[${attr}]`);
+      if (!newBtn && !chip) continue;
+      const set = getSet();
+      let focusTag;
+      if (newBtn) {
+        const tag = askNewTag();
+        if (tag) set.add(tag);
+        focusTag = tag;
+      } else {
+        const tag = chip.getAttribute(attr);
+        if (set.has(tag)) set.delete(tag);
+        else set.add(tag);
+        focusTag = tag;
+      }
+      rerender();
+      const sel = focusTag ? `[${attr}="${CSS.escape(focusTag)}"]` : `[${attr}-new]`;
+      document.querySelector(sel)?.focus();
+      return true;
+    }
+    return false;
+  };
+
   const refreshEverything = () => {
     renderHeroForStep(profile().activeStep || 1);
     renderContinueRow();
@@ -1436,6 +1989,8 @@ export function bootstrapTimetableApp() {
     renderTasks();
     renderTaskMeta();
     renderPriorityList();
+    renderIdeasTab();
+    renderSurpriseCard();
     renderFitBanner();
     renderCalendarPreview();
     applyCalendarZoomStyle();
@@ -1526,6 +2081,8 @@ export function bootstrapTimetableApp() {
     if (u.kind === "gapsAll")
       profile().gapsByDay = u.gapsByDay.map(day => normalizeGaps(cloneGaps(Array.isArray(day) ? day : [])));
     if (u.kind === "tasks") profile().tasks = u.tasks;
+    if (u.kind === "pool") profile().activityPool = u.pool;
+    if (u.kind === "surprises") profile().surprisesByDay = u.record;
     hideToast();
     refreshEverything();
   };
@@ -1728,6 +2285,8 @@ export function bootstrapTimetableApp() {
         return;
       }
 
+      if (onIdeaClick(event)) return;
+
       const blockEl = event.target.closest("#calendarGrid [data-block]");
       if (blockEl) {
         openBlockSheet(Number(blockEl.dataset.block), blockEl);
@@ -1839,6 +2398,7 @@ export function bootstrapTimetableApp() {
     });
 
     if (els.dayTimelineTrack) bindDayTimelineTrack(els.dayTimelineTrack);
+    bindIdeaEvents();
 
     els.taskForm.addEventListener("submit", event => {
       event.preventDefault();
@@ -2089,26 +2649,31 @@ export function bootstrapTimetableApp() {
     darkQuery?.addEventListener?.("change", onMediaChange);
     reducedMotionQuery?.addEventListener?.("change", onMediaChange);
 
-    // Header popovers (Look, ⋯): one open at a time; close on outside click, Escape, or a menu pick.
+    // Popovers (Look, ⋯, Add 3 ideas): one open at a time; close on outside click, Escape, or a menu pick.
+    // Found at event time, because "Add 3 ideas" menus are rendered into the page.
+    const openPopovers = () => [...document.querySelectorAll("details.pop[open]")];
     const closePopovers = except => {
-      els.popovers.forEach(d => {
+      openPopovers().forEach(d => {
         if (d !== except) d.open = false;
       });
     };
-    els.popovers.forEach(d => {
-      d.addEventListener("toggle", () => {
-        if (d.open) closePopovers(d);
-      });
-      d.querySelectorAll(".menu-item").forEach(item => item.addEventListener("click", () => (d.open = false)));
-    });
+    document.addEventListener(
+      "toggle",
+      event => {
+        if (event.target instanceof HTMLDetailsElement && event.target.matches(".pop") && event.target.open) closePopovers(event.target);
+      },
+      true,
+    );
     document.addEventListener("click", event => {
       // composedPath, not target.closest: a click that re-renders (the swatches) detaches its target.
-      const inside = event.composedPath().some(n => n instanceof Element && n.matches("details.pop"));
-      if (!inside) closePopovers(null);
+      const path = event.composedPath();
+      const pop = path.find(n => n instanceof Element && n.matches("details.pop"));
+      if (!pop) closePopovers(null);
+      else if (path.some(n => n instanceof Element && n.matches(".menu-item"))) pop.open = false;
     });
     document.addEventListener("keydown", event => {
       if (event.key !== "Escape") return;
-      const open = els.popovers.find(d => d.open);
+      const open = openPopovers()[0];
       if (open) {
         open.open = false;
         open.querySelector("summary")?.focus();
@@ -2118,7 +2683,7 @@ export function bootstrapTimetableApp() {
     // Block sheet: Enter or Space on a block opens it; the close button, Escape or a click outside closes it.
     els.calendarGrid?.addEventListener("keydown", event => {
       const blockEl = event.target.closest("[data-block]");
-      if (!blockEl || (event.key !== "Enter" && event.key !== " ")) return;
+      if (!blockEl || event.target.closest("button") || (event.key !== "Enter" && event.key !== " ")) return;
       event.preventDefault();
       openBlockSheet(Number(blockEl.dataset.block), blockEl);
     });

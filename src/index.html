@@ -194,6 +194,12 @@
         </div>
       </div>
 
+      <div class="tabs" role="tablist" aria-label="Tasks and ideas">
+        <button type="button" role="tab" class="tab active" id="tasksTabBtn" data-task-tab="tasks" aria-selected="true" aria-controls="tasksTab">Tasks</button>
+        <button type="button" role="tab" class="tab" id="ideasTabBtn" data-task-tab="ideas" aria-selected="false" aria-controls="ideasTab">Ideas <span id="ideaCount"></span></button>
+      </div>
+
+      <div id="tasksTab" role="tabpanel" aria-labelledby="tasksTabBtn">
       <form id="taskForm" class="card composer" novalidate>
         <div class="form-row">
           <div class="field field-grow">
@@ -242,6 +248,44 @@
       <div class="panel-foot">
         <button type="button" class="btn" id="continueStep23" hidden>Continue to Plan →</button>
       </div>
+      </div>
+
+      <div id="ideasTab" role="tabpanel" aria-labelledby="ideasTabBtn" hidden>
+        <div class="ideas-head">
+          <p class="lead">Things you'd like to do now and then. With <b>Surprise me</b> on in step 3, the app puts one into your free time each day.</p>
+          <span class="add-ideas-slot" data-add-ideas-menu></span>
+        </div>
+
+        <form id="ideaForm" class="card composer" novalidate>
+          <div class="form-row">
+            <div class="field field-grow">
+              <label for="ideaName">Idea</label>
+              <input id="ideaName" class="input" type="text" maxlength="120" placeholder="Add an idea" required>
+            </div>
+            <div class="field field-num">
+              <label for="ideaMin">Min minutes</label>
+              <input id="ideaMin" class="input" type="number" min="5" max="240" step="5" value="20">
+            </div>
+            <div class="field field-num">
+              <label for="ideaMax">Max minutes</label>
+              <input id="ideaMax" class="input" type="number" min="5" max="240" step="5" value="45">
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn primary" id="ideaSubmitBtn">Add</button>
+            </div>
+          </div>
+          <div class="field">
+            <span class="label" id="ideaTagsLabel">Tags</span>
+            <div class="chips" id="ideaTags" role="group" aria-labelledby="ideaTagsLabel"></div>
+          </div>
+          <div class="inline-message" id="ideaMessage" aria-live="polite"></div>
+        </form>
+
+        <section class="card">
+          <h3>Your ideas <small id="ideaListMeta"></small></h3>
+          <div class="rows" id="ideaList"></div>
+        </section>
+      </div>
     </section>
 
     <section class="step-panel" id="step3Panel" data-step-panel="3" hidden>
@@ -271,6 +315,14 @@
               <span>Keep a small free buffer</span>
             </label>
           </section>
+          <section class="card" id="surpriseCard">
+            <h3>Surprises</h3>
+            <label class="switch-row surprise-switch">
+              <input type="checkbox" role="switch" class="switch" id="surpriseToggle">
+              <b>Surprise me</b>
+            </label>
+            <div class="surprise-body" id="surpriseBody"></div>
+          </section>
         </div>
 
         <div class="plan-main">
@@ -280,7 +332,7 @@
           <section class="card week-card">
             <div class="weekhead">
               <h3 id="weekTitle">Week</h3>
-              <span class="legend" aria-label="Legend"><span><i class="lg-free"></i>Free</span><span><i class="lg-task"></i>Task</span></span>
+              <span class="legend" aria-label="Legend"><span><i class="lg-free"></i>Free</span><span><i class="lg-task"></i>Task</span><span id="legendSurprise" hidden><i class="lg-sur"></i>✦ Surprise</span></span>
               <span class="week-tools">
                 <button type="button" class="btn btn-sm" id="exportIcsBtn" title="Download .ics (Apple/Google Calendar)">.ics</button>
                 <button type="button" class="btn btn-sm" id="copyWeekTextBtn" title="Copy the week as plain text">Copy text</button>
@@ -308,6 +360,24 @@
               <p class="muted" id="blockSheetWhen"></p>
               <p class="muted" id="blockSheetNote" hidden></p>
               <div class="sheet-actions" id="blockSheetActions" hidden></div>
+            </div>
+            <div class="block-sheet theme-pop" id="themePop" role="dialog" aria-labelledby="themePopTitle" hidden>
+              <div class="sheet-head">
+                <b id="themePopTitle">Name this day</b>
+                <button type="button" class="sheet-close" id="themePopClose" aria-label="Close">✕</button>
+              </div>
+              <div class="field">
+                <label for="themeName">Name</label>
+                <input id="themeName" class="input" type="text" maxlength="60" placeholder="e.g. Outdoors day">
+              </div>
+              <div class="field">
+                <span class="label" id="themeTagsLabel">Ideas with these tags</span>
+                <div class="chips" id="themeTags" role="group" aria-labelledby="themeTagsLabel"></div>
+              </div>
+              <div class="sheet-actions">
+                <button type="button" class="btn btn-sm primary" id="themeSave">Save</button>
+                <button type="button" class="btn btn-sm" id="themeClear">Clear</button>
+              </div>
             </div>
             <div class="preview-summary" id="previewSummary"></div>
             <div class="unscheduled-list" id="unscheduledList"></div>
