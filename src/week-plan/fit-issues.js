@@ -82,6 +82,26 @@ export function buildFitIssues(diag, { gapCount, taskCount }) {
     });
   }
 
+  // Totals fit, yet the preview couldn't place something: the time left is in pieces too short for it.
+  // (When the minimum doesn't fit at all, the issue above already explains the missing tasks.)
+  const unplaced = diag.unplaced ?? [];
+  if (diag.impossible.length === 0 && diag.minNeed <= diag.usable && unplaced.length) {
+    const byTask = new Map();
+    for (const u of unplaced) {
+      const key = u.taskId ?? u.name;
+      if (!byTask.has(key)) byTask.set(key, { u, days: [] });
+      byTask.get(key).days.push(u.dayLabel);
+    }
+    for (const { u, days } of byTask.values()) {
+      issues.push({
+        severity: "error",
+        message: `“${u.name}” (${formatDuration(u.duration)}) wasn't placed on ${joinDays(days)}: the free time left is in pieces too short for it. Raise its priority, try another plan style, or add free time.`,
+        fixStep: 1,
+        fixLabel: "Edit free time",
+      });
+    }
+  }
+
   if (diag.impossible.length === 0 && diag.minNeed <= diag.usable && diag.maxNeed > diag.usable) {
     issues.push({
       severity: "warning",
@@ -93,7 +113,7 @@ export function buildFitIssues(diag, { gapCount, taskCount }) {
     });
   }
 
-  if (diag.impossible.length === 0 && diag.minNeed <= diag.usable && diag.maxNeed <= diag.usable) {
+  if (diag.impossible.length === 0 && diag.minNeed <= diag.usable && diag.maxNeed <= diag.usable && !unplaced.length) {
     issues.push({
       severity: "success",
       message: `Looks workable: usable time ${formatDuration(diag.usable)} covers your minimum needs.`,

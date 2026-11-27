@@ -1,6 +1,7 @@
 import { totalGapMinutes, totalTaskMin, totalTaskMax, largestGapMinutes } from "../shared/aggregates.js";
 import { filterTasksForPlanDayAndWeekday } from "../tasks/task-deadlines.js";
 import { normalizePlanWeekMondayISO, planDayISOForWeekdayIndex } from "./plan-week.js";
+import { buildPreviewPlan } from "./preview-plan.js";
 
 /**
  * Feasibility summary for gaps + tasks (pure).
@@ -36,7 +37,7 @@ const DAY_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
  * whose maximum does, else the one with least room to spare), so `minNeed > usable` and
  * `maxNeed > usable` still mean "some day won't fit" / "some day is tight".
  */
-export function computeWeekFitDiagnostics({ gapsByDay, tasks, keepBuffer, planWeekMondayISO = null }) {
+export function computeWeekFitDiagnostics({ gapsByDay, tasks, keepBuffer, planWeekMondayISO = null, generationStyle = null }) {
   const planMonday = normalizePlanWeekMondayISO(planWeekMondayISO) ?? null;
   const tasksByDay = gapsByDay.map((_, dayIdx) =>
     filterTasksForPlanDayAndWeekday(tasks, planMonday ? planDayISOForWeekdayIndex(planMonday, dayIdx) : null, dayIdx),
@@ -77,8 +78,22 @@ export function computeWeekFitDiagnostics({ gapsByDay, tasks, keepBuffer, planWe
   });
   const tightestDayLabel = tightestDayIndex !== null ? DAY_SHORT[tightestDayIndex] : null;
 
+  // What the preview actually fails to place. Totals can fit while a task still doesn't: the free time
+  // left can be in pieces too short for it. Only checked when the caller gives the plan style.
+  const unplaced = [];
+  if (generationStyle) {
+    gapsByDay.forEach((gaps, dayIdx) => {
+      if (!gaps.length || !tasksByDay[dayIdx].length) return;
+      const plan = buildPreviewPlan({ gaps, tasks: tasksByDay[dayIdx], generationStyle, keepBuffer });
+      for (const u of plan?.unscheduled ?? []) {
+        unplaced.push({ taskId: u.taskId, name: u.taskName, duration: u.duration, dayIndex: dayIdx, dayLabel: DAY_SHORT[dayIdx] });
+      }
+    });
+  }
+
   return {
     dayDiags,
+    unplaced,
     free: freeTotal,
     reserve: dayDiags.reduce((s, d) => s + d.reserve, 0),
     usable: usableMin,

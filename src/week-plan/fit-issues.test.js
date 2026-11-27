@@ -79,6 +79,28 @@ describe("week fit: grouping", () => {
   });
 });
 
+describe("week fit: tasks the preview can't place", () => {
+  // Two 25-minute gaps hold 50 minutes, exactly the total; but after the two 20-minute tasks
+  // only 5-minute scraps are left, so the 10-minute task can't go anywhere.
+  const gapMin = (s, e) => ({ id: id++, startMinutes: s, endMinutes: e, start: "", end: "", duration: e - s });
+  const gapsByDay = week((i) => (i === 0 ? [gapMin(540, 565), gapMin(600, 625)] : []));
+  const tasks = [task("A", 20), task("B", 20), task("Tidy desk", 10)];
+
+  it("reports a task that fits the totals but not the pieces", () => {
+    const { diag, issues } = issuesFor(gapsByDay, tasks, { generationStyle: "compact" });
+    expect(diag.minNeed).toBeLessThanOrEqual(diag.usable);
+    expect(diag.unplaced.map((u) => [u.name, u.dayLabel])).toEqual([["Tidy desk", "Mon"]]);
+    expect(issues[0].severity).toBe("error");
+    expect(issues[0].message).toMatch(/^“Tidy desk” \(10m\) wasn't placed on Mon: the free time left is in pieces too short/);
+    expect(issues.some((i) => i.severity === "success")).toBe(false);
+  });
+
+  it("isn't checked without a plan style, so other callers are unchanged", () => {
+    const { diag } = issuesFor(gapsByDay, tasks);
+    expect(diag.unplaced).toEqual([]);
+  });
+});
+
 describe("joinDays", () => {
   it("joins with commas and 'and'", () => {
     expect(joinDays(["Mon"])).toBe("Mon");

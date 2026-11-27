@@ -122,6 +122,7 @@ export function bootstrapTimetableApp() {
       tasks: profile().tasks,
       keepBuffer: profile().keepBuffer,
       planWeekMondayISO: app.planWeekMonday,
+      generationStyle: profile().generationStyle,
     });
 
   const els = {
@@ -302,7 +303,7 @@ export function bootstrapTimetableApp() {
     if (!hasGaps && !taskCount) return "waiting";
     if (!hasGaps) return "need-gaps";
     if (!taskCount) return "need-tasks";
-    if (info.impossible.length || info.minNeed > info.usable) return "error";
+    if (info.impossible.length || info.minNeed > info.usable || info.unplaced.length) return "error";
     if (info.maxNeed > info.usable) return "warning";
     return "success";
   };
@@ -986,6 +987,13 @@ export function bootstrapTimetableApp() {
       els.fitBanner.textContent = tight
         ? `Minimum work may exceed usable time — tightest day is ${tight}.`
         : `Minimum work may exceed usable time on the tightest day (${formatDuration(info.usable)} usable).`;
+      renderFitIssuesList(issues);
+      return;
+    }
+    if (info.unplaced.length) {
+      const n = new Set(info.unplaced.map(u => u.taskId ?? u.name)).size;
+      els.fitBanner.className = "fit error";
+      els.fitBanner.textContent = `${n} ${n === 1 ? "task wasn't" : "tasks weren't"} placed, though the total time fits. See below.`;
       renderFitIssuesList(issues);
       return;
     }
