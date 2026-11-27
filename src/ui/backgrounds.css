@@ -1,0 +1,760 @@
+/*
+ * Backgrounds for Easy Timetable, copied from Easy Writing
+ * (easywritingstory/web/src/app, commit 82ac96d):
+ *   - the shared backdrop layer from index.css (html::before grain, html::after,
+ *     body::before / body::after, the :root defaults they read, the motion-off,
+ *     reduced-motion and touch rules, and the studio-light keyframes);
+ *   - themes/dark.css, nebula.css, glasshouse.css, velvet.css, linen.css,
+ *     apricotfog.css and inkwell.css, unchanged apart from a fixed comment.
+ * Left out: Easy Writing's own "studio" backdrop and the AI "custom" one.
+ *
+ * Changes from the source, all in this first section:
+ *   - Easy Writing switches --after-blend to multiply under prefers-color-scheme:
+ *     light. Here the backdrop, not the device, decides the scheme, so the light
+ *     values are keyed to the 3 light themes instead.
+ *   - Easy Writing's own power / calm / time-of-day / near-text presets are not copied.
+ * The page palette that sits on top of these layers is in timetable.css.
+ */
+
+:root {
+  --grain-opacity: 0.032;
+  --after-blend: screen;
+  --after-opacity: 0.3;
+  --after-animation: studio-light 48s ease-in-out infinite alternate;
+  --after-corner: rgba(0, 0, 0, 0.09);
+  --after-zenith-top: var(--shine-top);
+  --after-zenith-mid: var(--shine-mid);
+}
+
+html[data-workshop-bg="linen"],
+html[data-workshop-bg="apricotfog"],
+html[data-workshop-bg="inkwell"] {
+  --after-blend: multiply;
+  --after-animation: studio-light-soft 48s ease-in-out infinite alternate;
+  --after-corner: rgba(0, 0, 0, 0.05);
+}
+
+/* Static film-grain texture — depth without motion */
+html::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.68' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='1'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 220px 220px;
+  opacity: var(--grain-opacity);
+  mix-blend-mode: overlay;
+}
+
+/* Per-theme micro-detail layer — compositor-safe opacity-only animations */
+html::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+html[data-backdrop-motion="off"]::after { opacity: 0 !important; animation: none !important; }
+@media (prefers-reduced-motion: reduce) { html::after { animation: none !important; } }
+
+/* The body is its own stacking context, so the backdrop layers (z-index -1) sit
+   under everything the app draws and html::after's blend never reaches a panel. */
+body {
+  min-height: 100vh;
+  position: relative;
+  isolation: isolate;
+  background-color: var(--bg);
+}
+
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  width: 100lvw;
+  height: 100lvh;
+  pointer-events: none;
+  z-index: -1;
+}
+
+body::before {
+  will-change: transform;
+  transform: scale(1.04);
+  transition: opacity 0.45s ease;
+  filter: saturate(0.82) brightness(0.96);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body::before { transition: none; }
+}
+
+/* Touch-device perf: static backdrop, same theme colours. */
+@media (hover: none) and (pointer: coarse) {
+  body::before {
+    filter: none;
+    animation: none !important;
+  }
+  body::after {
+    animation: none !important;
+  }
+}
+
+/* Theme-matched zenith glow + subtle corner vignette */
+body::after {
+  will-change: opacity;
+  transform: translateZ(0);
+  background:
+    radial-gradient(ellipse 60% 55% at 0% 0%, var(--after-corner), transparent 65%),
+    radial-gradient(ellipse 60% 55% at 100% 0%, var(--after-corner), transparent 65%),
+    radial-gradient(ellipse 60% 55% at 0% 100%, var(--after-corner), transparent 65%),
+    radial-gradient(ellipse 60% 55% at 100% 100%, var(--after-corner), transparent 65%),
+    radial-gradient(95% 55% at 50% -12%, var(--after-zenith-top), var(--after-zenith-mid) 38%, transparent 68%),
+    radial-gradient(80% 70% at 100% 100%, color-mix(in srgb, var(--ambient-b) 40%, transparent), transparent 55%);
+  animation: var(--after-animation);
+  mix-blend-mode: var(--after-blend);
+  opacity: var(--after-opacity);
+}
+
+/* Manual motion-off toggle (data-backdrop-motion="off", set by Calm motion or the OS setting) */
+html[data-backdrop-motion="off"] body::before,
+html[data-backdrop-motion="off"] body::after {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-workshop-bg] body::before {
+    animation: none !important;
+  }
+}
+
+@keyframes studio-light {
+  0% { opacity: 0.32; }
+  100% { opacity: 0.42; }
+}
+
+@keyframes studio-light-soft {
+  0% { opacity: 0.18; }
+  100% { opacity: 0.26; }
+}
+
+/* ===== themes/dark.css ===== */
+
+html[data-workshop-bg="dark"] {
+  color-scheme: dark;
+  --bg: #121212;
+  --surface: #1c1c1c;
+  --surface-2: #262626;
+  --surface-elevated: #2e2e2e;
+  --border: #3a3a3a;
+  --text: #e8e8e8;
+  --muted: #969696;
+  --accent: #b8a684;
+  --accent-soft: color-mix(in srgb, var(--accent) 22%, transparent);
+  --selection-bg: color-mix(in srgb, var(--accent) 30%, var(--surface));
+  --selection-fg: var(--text);
+  --danger: #e07070;
+  --net-line: rgba(255, 255, 255, 0.025);
+  --ambient-a: rgba(255, 255, 255, 0.018);
+  --ambient-b: rgba(255, 255, 255, 0.012);
+  --ambient-c: rgba(255, 255, 255, 0.015);
+  --ambient-d: rgba(0, 0, 0, 0.10);
+  --shine-top: rgba(255, 255, 255, 0.03);
+  --shine-mid: rgba(255, 255, 255, 0.015);
+  --after-opacity: 0.40;
+  --shadow-1: 0 2px 8px color-mix(in srgb, #000 40%, transparent);
+  --shadow-2: 0 4px 14px color-mix(in srgb, #000 50%, transparent);
+  --shadow-3: 0 10px 32px color-mix(in srgb, #000 60%, transparent);
+}
+
+/* Word-style dark workspace: flat dark grey desk. */
+html[data-workshop-bg="dark"] body::before {
+  background-image:
+    radial-gradient(ellipse 140% 90% at 50% 0%, var(--ambient-a), transparent 65%),
+    radial-gradient(ellipse 120% 80% at 50% 100%, var(--ambient-d), transparent 70%);
+  background-size: 150% 150%, 150% 150%;
+  background-position: 50% 0%, 50% 100%;
+  background-repeat: no-repeat, no-repeat;
+  animation: none;
+}
+
+/* Slow ambient color drift — green/blue/purple/teal tint pools shifting across desk. */
+html[data-workshop-bg="dark"]::after {
+  background-image:
+    radial-gradient(ellipse 70% 55% at 20% 25%, color-mix(in srgb, #3aa970 18%, transparent), transparent 70%),
+    radial-gradient(ellipse 65% 50% at 82% 30%, color-mix(in srgb, #d4a574 16%, transparent), transparent 70%),
+    radial-gradient(ellipse 75% 60% at 30% 82%, color-mix(in srgb, #a070e8 15%, transparent), transparent 72%),
+    radial-gradient(ellipse 60% 50% at 78% 78%, color-mix(in srgb, #c87878 16%, transparent), transparent 70%);
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  mix-blend-mode: screen;
+  opacity: var(--after-opacity);
+  animation: dark-ambient-drift 153s ease-in-out infinite;
+}
+
+@keyframes dark-ambient-drift {
+  0%   { filter: hue-rotate(0deg);   opacity: 0.40; }
+  12%  { filter: hue-rotate(30deg);  opacity: 0.45; }
+  22%  { filter: hue-rotate(45deg);  opacity: 0;    }
+  30%  { filter: hue-rotate(60deg);  opacity: 0;    }
+  42%  { filter: hue-rotate(-20deg); opacity: 0.40; }
+  55%  { filter: hue-rotate(-40deg); opacity: 0.36; }
+  64%  { filter: hue-rotate(-10deg); opacity: 0;    }
+  72%  { filter: hue-rotate(20deg);  opacity: 0;    }
+  85%  { filter: hue-rotate(50deg);  opacity: 0.42; }
+  100% { filter: hue-rotate(0deg);   opacity: 0.40; }
+}
+
+html[data-backdrop-motion="off"][data-workshop-bg="dark"]::after {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-workshop-bg="dark"]::after { animation: none; }
+}
+
+/* ===== themes/nebula.css ===== */
+
+html[data-workshop-bg="nebula"] {
+  color-scheme: dark;
+  --bg: #0a0e1a;
+  --surface: #14182a;
+  --surface-2: #1c213a;
+  --surface-elevated: #242a48;
+  --border: #2c3252;
+  --text: #d8dde8;
+  --muted: #8a93a8;
+  --accent: #94aacc;
+  --accent-soft: color-mix(in srgb, var(--accent) 22%, transparent);
+  --selection-bg: color-mix(in srgb, var(--accent) 26%, var(--surface));
+  --selection-fg: var(--text);
+  --danger: #e08494;
+  --net-line: rgba(160, 180, 220, 0.035);
+  --ambient-a: rgba(110, 90, 180, 0.07);
+  --ambient-b: rgba(80, 140, 170, 0.06);
+  --ambient-c: rgba(180, 110, 160, 0.045);
+  --ambient-d: rgba(0, 0, 0, 0.35);
+  --shine-top: rgba(200, 210, 230, 0.04);
+  --shine-mid: rgba(140, 180, 200, 0.025);
+  --after-opacity: 0.42;
+  --shadow-1: 0 2px 10px color-mix(in srgb, #000 50%, transparent);
+  --shadow-2: 0 6px 22px color-mix(in srgb, #000 60%, transparent);
+  --shadow-3: 0 14px 40px color-mix(in srgb, #000 70%, transparent);
+}
+
+/* Galactic arch perspective: looking up from a planet's nightside, the
+   Milky Way sweeps across the sky as a curved band of stars + dust, and
+   the host planet's crescent rim glows along the lower-right horizon.
+   Comet streaks and asteroid silhouettes drift through the foreground. */
+html[data-workshop-bg="nebula"] body::before {
+  background-image:
+    /* Asteroids, comets, distant spiral galaxies, satellites, ringed planets — dense tile */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='560' height='560'%3E%3Cg stroke='%23c8d8ff' stroke-linecap='round' fill='none'%3E%3Cpath d='M58 96 L98 84' stroke-opacity='0.42' stroke-width='1.4'/%3E%3Cpath d='M88 90 L100 86' stroke-opacity='0.72' stroke-width='1.7'/%3E%3Cpath d='M312 218 L348 200' stroke-opacity='0.40' stroke-width='1.3'/%3E%3Cpath d='M340 204 L354 200' stroke-opacity='0.68' stroke-width='1.5'/%3E%3Cpath d='M174 372 L210 358' stroke-opacity='0.38' stroke-width='1.2'/%3E%3Cpath d='M204 360 L214 358' stroke-opacity='0.60' stroke-width='1.4'/%3E%3Cpath d='M412 64 L446 52' stroke-opacity='0.40' stroke-width='1.2'/%3E%3Cpath d='M438 54 L450 52' stroke-opacity='0.64' stroke-width='1.4'/%3E%3Cpath d='M88 460 L122 446' stroke-opacity='0.34' stroke-width='1.1'/%3E%3Cpath d='M116 448 L126 446' stroke-opacity='0.58' stroke-width='1.3'/%3E%3Cpath d='M468 408 L498 392' stroke-opacity='0.36' stroke-width='1.2'/%3E%3Cpath d='M494 394 L502 392' stroke-opacity='0.62' stroke-width='1.4'/%3E%3Cpath d='M276 32 L308 22' stroke-opacity='0.34' stroke-width='1.1'/%3E%3Cpath d='M302 24 L312 22' stroke-opacity='0.60' stroke-width='1.3'/%3E%3C/g%3E%3Cg fill='%231a1c30' fill-opacity='0.78'%3E%3Cellipse cx='142' cy='262' rx='3.6' ry='2.6' transform='rotate(28 142 262)'/%3E%3Cellipse cx='386' cy='118' rx='2.6' ry='2.0' transform='rotate(-18 386 118)'/%3E%3Cellipse cx='254' cy='462' rx='3.2' ry='2.2' transform='rotate(42 254 462)'/%3E%3Cellipse cx='466' cy='324' rx='2.8' ry='2.1' transform='rotate(-32 466 324)'/%3E%3Cellipse cx='72' cy='418' rx='2.4' ry='1.8' transform='rotate(58 72 418)'/%3E%3Cellipse cx='220' cy='150' rx='1.8' ry='1.4' transform='rotate(12 220 150)'/%3E%3Cellipse cx='320' cy='292' rx='2.2' ry='1.6' transform='rotate(-44 320 292)'/%3E%3Cellipse cx='430' cy='488' rx='2.6' ry='1.9' transform='rotate(36 430 488)'/%3E%3Cellipse cx='38' cy='200' rx='1.6' ry='1.2' transform='rotate(70 38 200)'/%3E%3Cellipse cx='508' cy='178' rx='2.0' ry='1.5' transform='rotate(-22 508 178)'/%3E%3C/g%3E%3Cg fill='none' stroke='%23d8c0ff' stroke-opacity='0.16' stroke-width='0.8'%3E%3Cpath d='M40 220 Q90 200 130 240 Q170 280 130 320'/%3E%3Cpath d='M340 340 Q380 360 420 340 Q460 320 480 360'/%3E%3Cpath d='M212 76 Q230 92 218 116'/%3E%3Cpath d='M442 224 Q462 240 452 264'/%3E%3C/g%3E%3Cg transform='translate(96 304)' opacity='0.32'%3E%3Cellipse cx='0' cy='0' rx='14' ry='4' fill='none' stroke='%23e0d0ff' stroke-width='0.7'/%3E%3Cellipse cx='0' cy='0' rx='10' ry='2.6' fill='none' stroke='%23e0d0ff' stroke-width='0.5'/%3E%3Ccircle cx='0' cy='0' r='1.4' fill='%23e0d0ff'/%3E%3C/g%3E%3Cg transform='translate(424 244)' opacity='0.30'%3E%3Cellipse cx='0' cy='0' rx='12' ry='3.4' fill='none' stroke='%23e0d0ff' stroke-width='0.7'/%3E%3Ccircle cx='0' cy='0' r='1.2' fill='%23e0d0ff'/%3E%3C/g%3E%3Cg transform='translate(196 488) rotate(22)' opacity='0.40'%3E%3Cellipse cx='0' cy='0' rx='6' ry='1.2' fill='%23c8d0e0'/%3E%3Crect x='-1.0' y='-3' width='2' height='6' fill='%23a8b0c0'/%3E%3C/g%3E%3Cg transform='translate(362 84) rotate(-32)' opacity='0.36'%3E%3Cellipse cx='0' cy='0' rx='5' ry='1' fill='%23c8d0e0'/%3E%3Crect x='-0.8' y='-2.4' width='1.6' height='4.8' fill='%23a8b0c0'/%3E%3C/g%3E%3Cg transform='translate(258 392)' opacity='0.34'%3E%3Cg stroke='%23d8c8ff' stroke-opacity='0.7' stroke-width='0.4' fill='none'%3E%3Cpath d='M0 0 Q4 -3 8 0 Q12 3 16 0'/%3E%3Cpath d='M0 0 Q-4 -3 -8 0 Q-12 3 -16 0'/%3E%3Cpath d='M0 0 Q4 3 8 0'/%3E%3C/g%3E%3Ccircle cx='0' cy='0' r='1.4' fill='%23ffe8d0' fill-opacity='0.85'/%3E%3C/g%3E%3Cg transform='translate(80 56) rotate(18)' opacity='0.30'%3E%3Cg stroke='%23d8c8ff' stroke-opacity='0.6' stroke-width='0.4' fill='none'%3E%3Cpath d='M0 0 Q3 -2 6 0 Q9 2 12 0'/%3E%3Cpath d='M0 0 Q-3 -2 -6 0'/%3E%3C/g%3E%3Ccircle cx='0' cy='0' r='1.1' fill='%23ffe8d0' fill-opacity='0.8'/%3E%3C/g%3E%3C/svg%3E"),
+    /* Foreground starfield — sparse, scattered */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='560' height='560'%3E%3Ccircle cx='42' cy='68' r='0.9' fill='%23fff' fill-opacity='0.85'/%3E%3Ccircle cx='128' cy='44' r='0.6' fill='%23dce8ff' fill-opacity='0.65'/%3E%3Ccircle cx='214' cy='92' r='1.1' fill='%23fff' fill-opacity='0.90'/%3E%3Ccircle cx='298' cy='52' r='0.7' fill='%23c8e0ff' fill-opacity='0.70'/%3E%3Ccircle cx='386' cy='128' r='1.0' fill='%23fff' fill-opacity='0.78'/%3E%3Ccircle cx='478' cy='62' r='0.6' fill='%23e0d8ff' fill-opacity='0.60'/%3E%3Ccircle cx='72' cy='168' r='0.5' fill='%23fff' fill-opacity='0.55'/%3E%3Ccircle cx='168' cy='216' r='0.85' fill='%23d8e0ff' fill-opacity='0.65'/%3E%3Ccircle cx='254' cy='248' r='0.6' fill='%23fff' fill-opacity='0.55'/%3E%3Ccircle cx='340' cy='282' r='0.9' fill='%23f0d8ff' fill-opacity='0.62'/%3E%3Ccircle cx='438' cy='208' r='0.7' fill='%23fff' fill-opacity='0.50'/%3E%3Ccircle cx='510' cy='268' r='0.55' fill='%23d0e0ff' fill-opacity='0.46'/%3E%3Ccircle cx='44' cy='332' r='0.65' fill='%23fff' fill-opacity='0.55'/%3E%3Ccircle cx='148' cy='378' r='0.5' fill='%23e8d8ff' fill-opacity='0.48'/%3E%3Ccircle cx='318' cy='402' r='0.85' fill='%23fff' fill-opacity='0.55'/%3E%3Ccircle cx='402' cy='438' r='0.6' fill='%23d8e8ff' fill-opacity='0.46'/%3E%3Ccircle cx='498' cy='496' r='0.7' fill='%23fff' fill-opacity='0.50'/%3E%3C/svg%3E"),
+    /* Galactic-arch band — soft curved gradient sweeping NW to SE */
+    radial-gradient(ellipse 130% 18% at 50% 38%, rgba(210, 210, 232, 0.12), transparent 62%),
+    radial-gradient(ellipse 110% 12% at 50% 35%, rgba(230, 220, 232, 0.14), transparent 60%),
+    /* Dusty colour pools deep in the band (muted) */
+    radial-gradient(ellipse 38% 18% at 32% 32%, rgba(150, 130, 200, 0.22), transparent 70%),
+    radial-gradient(ellipse 32% 16% at 64% 40%, rgba(110, 160, 200, 0.20), transparent 72%),
+    radial-gradient(ellipse 28% 14% at 82% 30%, rgba(190, 130, 170, 0.16), transparent 72%),
+    /* Planet-rim glow rising from lower-right */
+    radial-gradient(ellipse 110% 32% at 78% 116%, rgba(150, 165, 210, 0.22), transparent 62%),
+    radial-gradient(ellipse 80% 22% at 78% 110%, rgba(200, 195, 220, 0.12), transparent 68%),
+    /* Deep space base */
+    linear-gradient(178deg, #07091a 0%, #0b0f22 55%, #07091a 100%);
+  background-size:
+    560px 560px,
+    560px 560px,
+    100% 100%, 100% 100%,
+    100% 100%, 100% 100%, 100% 100%,
+    100% 100%, 100% 100%,
+    100% 100%;
+  background-repeat: repeat, repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+  animation: nebula-stars 320s linear infinite;
+}
+
+/* Crescent rim of the host planet — a thin lit arc along the lower-right
+   horizon, made by overlapping a bright disc with a darker disc to bite
+   out a sickle of light. */
+html[data-workshop-bg="nebula"]::after {
+  background-image:
+    /* Crescent rim (bright lit edge) */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='720' height='720'%3E%3Cdefs%3E%3CradialGradient id='glow' cx='50%25' cy='50%25' r='52%25'%3E%3Cstop offset='0%25' stop-color='%23c8d8ff' stop-opacity='0.90'/%3E%3Cstop offset='52%25' stop-color='%238fa8ff' stop-opacity='0.32'/%3E%3Cstop offset='100%25' stop-color='%23000' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='420' cy='620' r='320' fill='url(%23glow)'/%3E%3Ccircle cx='420' cy='620' r='250' fill='%23030616'/%3E%3Ccircle cx='460' cy='600' r='250' fill='%23030616'/%3E%3C/svg%3E"),
+    /* Faint dust pools drifting with the arch */
+    radial-gradient(ellipse 60% 22% at 26% 36%, color-mix(in srgb, #8050d0 25%, transparent), transparent 70%),
+    radial-gradient(ellipse 50% 18% at 72% 38%, color-mix(in srgb, #50a8c0 22%, transparent), transparent 72%);
+  background-size: cover, 100% 100%, 100% 100%;
+  background-repeat: no-repeat;
+  background-position: center center, 0 0, 0 0;
+  mix-blend-mode: screen;
+  opacity: var(--after-opacity);
+  animation: nebula-drift 360s ease-in-out infinite;
+}
+
+@keyframes nebula-stars {
+  0%   { transform: translate3d(0%, 0%, 0); }
+  100% { transform: translate3d(-2.5%, -1.5%, 0); }
+}
+
+@keyframes nebula-drift {
+  0%   { opacity: 0.42; filter: hue-rotate(0deg); }
+  15%  { opacity: 0.50; filter: hue-rotate(10deg); }
+  28%  { opacity: 0;    filter: hue-rotate(18deg); }
+  40%  { opacity: 0;    filter: hue-rotate(8deg); }
+  55%  { opacity: 0.46; filter: hue-rotate(-6deg); }
+  68%  { opacity: 0.40; filter: hue-rotate(-12deg); }
+  78%  { opacity: 0;    filter: hue-rotate(-8deg); }
+  88%  { opacity: 0;    filter: hue-rotate(0deg); }
+  100% { opacity: 0.42; filter: hue-rotate(0deg); }
+}
+
+html[data-backdrop-motion="off"][data-workshop-bg="nebula"] body::before,
+html[data-backdrop-motion="off"][data-workshop-bg="nebula"]::after {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-workshop-bg="nebula"] body::before,
+  html[data-workshop-bg="nebula"]::after { animation: none; }
+}
+
+/* ===== themes/glasshouse.css ===== */
+
+html[data-workshop-bg="glasshouse"] {
+  color-scheme: dark;
+  --bg: #161a20;
+  --surface: #1f242c;
+  --surface-2: #282d36;
+  --surface-elevated: #313742;
+  --border: #3a4250;
+  --text: #dde2ea;
+  --muted: #9099a3;
+  --accent: #98c0d4;
+  --accent-soft: color-mix(in srgb, var(--accent) 22%, transparent);
+  --selection-bg: color-mix(in srgb, var(--accent) 26%, var(--surface));
+  --selection-fg: var(--text);
+  --danger: #e08084;
+  --net-line: rgba(180, 200, 220, 0.035);
+  --ambient-a: rgba(160, 190, 210, 0.05);
+  --ambient-b: rgba(190, 160, 210, 0.04);
+  --ambient-c: rgba(170, 200, 190, 0.04);
+  --ambient-d: rgba(0, 0, 0, 0.26);
+  --shine-top: rgba(220, 230, 240, 0.045);
+  --shine-mid: rgba(180, 200, 220, 0.03);
+  --after-opacity: 0.32;
+  --shadow-1: 0 2px 10px color-mix(in srgb, #000 42%, transparent);
+  --shadow-2: 0 6px 20px color-mix(in srgb, #000 52%, transparent);
+  --shadow-3: 0 12px 36px color-mix(in srgb, #000 62%, transparent);
+}
+
+html[data-workshop-bg="glasshouse"] body::before {
+  background-image:
+    /* Etched-glass crescent — prismatic rim refracting through a frosted pane */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='280' height='280'%3E%3Cdefs%3E%3CradialGradient id='gh' cx='50%25' cy='50%25' r='58%25'%3E%3Cstop offset='0%25' stop-color='%23e8f4ff' stop-opacity='0.25'/%3E%3Cstop offset='62%25' stop-color='%23a8c8e8' stop-opacity='0.08'/%3E%3Cstop offset='100%25' stop-color='%23000' stop-opacity='0'/%3E%3C/radialGradient%3E%3ClinearGradient id='gp' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23ff9ed0' stop-opacity='0.85'/%3E%3Cstop offset='32%25' stop-color='%23ffce92' stop-opacity='0.80'/%3E%3Cstop offset='62%25' stop-color='%23a4eaff' stop-opacity='0.82'/%3E%3Cstop offset='100%25' stop-color='%23b4a4ff' stop-opacity='0.78'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='148' cy='128' r='96' fill='url(%23gh)'/%3E%3Ccircle cx='148' cy='128' r='62' fill='url(%23gp)'/%3E%3Ccircle cx='166' cy='118' r='58' fill='%2314181f'/%3E%3C/svg%3E"),
+    /* Lens flares + glass shards + hexagon prisms + droplet specks — dense tile */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='460' height='460'%3E%3Cg%3E%3Ccircle cx='62' cy='84' r='1.4' fill='%23ffffff' fill-opacity='0.65'/%3E%3Ccircle cx='62' cy='84' r='5' fill='%23a4eaff' fill-opacity='0.18'/%3E%3Ccircle cx='194' cy='148' r='1.5' fill='%23ffffff' fill-opacity='0.62'/%3E%3Ccircle cx='194' cy='148' r='6' fill='%23ffce92' fill-opacity='0.16'/%3E%3Ccircle cx='318' cy='98' r='1.3' fill='%23ffffff' fill-opacity='0.60'/%3E%3Ccircle cx='318' cy='98' r='5' fill='%23ff9ed0' fill-opacity='0.16'/%3E%3Ccircle cx='96' cy='268' r='1.4' fill='%23ffffff' fill-opacity='0.62'/%3E%3Ccircle cx='96' cy='268' r='5.5' fill='%23b4a4ff' fill-opacity='0.18'/%3E%3Ccircle cx='244' cy='318' r='1.6' fill='%23ffffff' fill-opacity='0.64'/%3E%3Ccircle cx='244' cy='318' r='6' fill='%23a4eaff' fill-opacity='0.18'/%3E%3Ccircle cx='372' cy='262' r='1.3' fill='%23ffffff' fill-opacity='0.58'/%3E%3Ccircle cx='372' cy='262' r='5' fill='%23ffce92' fill-opacity='0.16'/%3E%3Ccircle cx='168' cy='378' r='1.4' fill='%23ffffff' fill-opacity='0.58'/%3E%3Ccircle cx='168' cy='378' r='5.5' fill='%23b4a4ff' fill-opacity='0.16'/%3E%3Ccircle cx='34' cy='196' r='1.2' fill='%23ffffff' fill-opacity='0.55'/%3E%3Ccircle cx='34' cy='196' r='4.4' fill='%23ff9ed0' fill-opacity='0.14'/%3E%3Ccircle cx='424' cy='328' r='1.3' fill='%23ffffff' fill-opacity='0.56'/%3E%3Ccircle cx='424' cy='328' r='5.2' fill='%23a4eaff' fill-opacity='0.16'/%3E%3Ccircle cx='284' cy='42' r='1.2' fill='%23ffffff' fill-opacity='0.55'/%3E%3Ccircle cx='284' cy='42' r='4.6' fill='%23b4a4ff' fill-opacity='0.14'/%3E%3Ccircle cx='124' cy='208' r='1.2' fill='%23ffffff' fill-opacity='0.55'/%3E%3Ccircle cx='124' cy='208' r='4.4' fill='%23ffce92' fill-opacity='0.14'/%3E%3Ccircle cx='332' cy='406' r='1.3' fill='%23ffffff' fill-opacity='0.55'/%3E%3Ccircle cx='332' cy='406' r='5' fill='%23a4eaff' fill-opacity='0.14'/%3E%3C/g%3E%3Cg stroke='%23d8e8f4' stroke-opacity='0.38' stroke-width='0.7' fill='none'%3E%3Cpolygon points='132,42 144,58 124,62'/%3E%3Cpolygon points='262,196 278,212 256,218'/%3E%3Cpolygon points='52,196 64,212 44,216'/%3E%3Cpolygon points='344,350 358,366 336,372'/%3E%3Cpolygon points='196,52 204,66 188,68'/%3E%3Cpolygon points='402,156 414,170 396,174'/%3E%3Cpolygon points='82,338 94,352 74,356'/%3E%3Cpolygon points='220,432 232,446 212,450'/%3E%3Cpolygon points='382,28 392,42 374,46'/%3E%3Cpolygon points='154,288 166,302 146,306'/%3E%3C/g%3E%3Cg stroke='%23e0ecf6' stroke-opacity='0.32' stroke-width='0.55' fill='none'%3E%3Cpolygon points='298,260 308,268 306,280 296,284 286,276 288,264'/%3E%3Cpolygon points='66,124 76,132 74,144 64,148 54,140 56,128'/%3E%3Cpolygon points='358,200 366,206 365,216 357,220 349,214 350,204'/%3E%3Cpolygon points='208,98 215,104 214,114 206,117 199,111 200,101'/%3E%3Cpolygon points='418,420 425,426 424,436 416,439 409,433 410,423'/%3E%3C/g%3E%3Cg fill='%23ffffff'%3E%3Ccircle cx='118' cy='154' r='0.7' fill-opacity='0.55'/%3E%3Ccircle cx='256' cy='128' r='0.6' fill-opacity='0.50'/%3E%3Ccircle cx='402' cy='98' r='0.7' fill-opacity='0.52'/%3E%3Ccircle cx='168' cy='250' r='0.6' fill-opacity='0.48'/%3E%3Ccircle cx='318' cy='244' r='0.7' fill-opacity='0.52'/%3E%3Ccircle cx='86' cy='402' r='0.6' fill-opacity='0.48'/%3E%3Ccircle cx='234' cy='386' r='0.7' fill-opacity='0.50'/%3E%3Ccircle cx='386' cy='344' r='0.6' fill-opacity='0.48'/%3E%3Ccircle cx='44' cy='332' r='0.6' fill-opacity='0.46'/%3E%3Ccircle cx='448' cy='216' r='0.7' fill-opacity='0.50'/%3E%3Ccircle cx='362' cy='128' r='0.6' fill-opacity='0.45'/%3E%3Ccircle cx='208' cy='28' r='0.6' fill-opacity='0.45'/%3E%3Ccircle cx='304' cy='342' r='0.7' fill-opacity='0.48'/%3E%3C/g%3E%3C/svg%3E"),
+    /* Pearlescent prism band — muted, low-chroma */
+    linear-gradient(
+      78deg,
+      transparent 0%,
+      rgba(220, 180, 210, 0.030) 18%,
+      rgba(220, 200, 180, 0.035) 32%,
+      rgba(200, 220, 200, 0.035) 48%,
+      rgba(180, 210, 220, 0.040) 62%,
+      rgba(200, 190, 220, 0.035) 76%,
+      transparent 92%
+    ),
+    radial-gradient(ellipse 100% 60% at 50% 0%, var(--ambient-a), transparent 65%),
+    radial-gradient(ellipse 110% 50% at 50% 100%, var(--ambient-d), transparent 70%);
+  background-size: 280px 280px, 460px 460px, 100% 100%, 100% 100%, 100% 100%;
+  background-position: 90% 10%, 0 0, 0 0, 0 0, 0 0;
+  background-repeat: no-repeat, repeat, no-repeat, no-repeat, no-repeat;
+  animation: glasshouse-refract 168s ease-in-out infinite;
+}
+
+html[data-workshop-bg="glasshouse"]::after {
+  background-image:
+    radial-gradient(ellipse 60% 50% at 22% 26%, color-mix(in srgb, #8ed4ff 28%, transparent), transparent 70%),
+    radial-gradient(ellipse 55% 45% at 78% 32%, color-mix(in srgb, #d490ff 24%, transparent), transparent 72%),
+    radial-gradient(ellipse 65% 55% at 32% 78%, color-mix(in srgb, #90ffd0 22%, transparent), transparent 72%),
+    radial-gradient(ellipse 55% 45% at 82% 80%, color-mix(in srgb, #ffc890 22%, transparent), transparent 70%);
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  mix-blend-mode: screen;
+  opacity: var(--after-opacity);
+  animation: glasshouse-prism 340s ease-in-out infinite;
+}
+
+@keyframes glasshouse-refract {
+  0%   { transform: translateX(-3%); }
+  50%  { transform: translateX(3%); }
+  100% { transform: translateX(-3%); }
+}
+
+@keyframes glasshouse-prism {
+  0%   { opacity: 0.32; filter: hue-rotate(0deg); }
+  18%  { opacity: 0.38; filter: hue-rotate(14deg); }
+  30%  { opacity: 0;    filter: hue-rotate(20deg); }
+  44%  { opacity: 0;    filter: hue-rotate(10deg); }
+  58%  { opacity: 0.34; filter: hue-rotate(-8deg); }
+  72%  { opacity: 0.30; filter: hue-rotate(-14deg); }
+  82%  { opacity: 0;    filter: hue-rotate(-6deg); }
+  92%  { opacity: 0;    filter: hue-rotate(0deg); }
+  100% { opacity: 0.32; filter: hue-rotate(0deg); }
+}
+
+html[data-backdrop-motion="off"][data-workshop-bg="glasshouse"] body::before,
+html[data-backdrop-motion="off"][data-workshop-bg="glasshouse"]::after {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-workshop-bg="glasshouse"] body::before,
+  html[data-workshop-bg="glasshouse"]::after { animation: none; }
+}
+
+/* ===== themes/velvet.css ===== */
+
+html[data-workshop-bg="velvet"] {
+  color-scheme: dark;
+  --bg: #181020;
+  --surface: #241a32;
+  --surface-2: #2e2240;
+  --surface-elevated: #382c4a;
+  --border: #463658;
+  --text: #e2d6e8;
+  --muted: #a298b0;
+  --accent: #c69e62;
+  --accent-soft: color-mix(in srgb, var(--accent) 22%, transparent);
+  --selection-bg: color-mix(in srgb, var(--accent) 24%, var(--surface));
+  --selection-fg: var(--text);
+  --danger: #d88498;
+  --net-line: rgba(198, 158, 98, 0.035);
+  --ambient-a: rgba(150, 110, 180, 0.07);
+  --ambient-b: rgba(110, 80, 140, 0.06);
+  --ambient-c: rgba(198, 158, 98, 0.04);
+  --ambient-d: rgba(0, 0, 0, 0.32);
+  --shine-top: rgba(210, 190, 220, 0.04);
+  --shine-mid: rgba(170, 140, 180, 0.025);
+  --after-opacity: 0.38;
+  --shadow-1: 0 2px 12px color-mix(in srgb, #000 50%, transparent);
+  --shadow-2: 0 6px 24px color-mix(in srgb, #000 60%, transparent);
+  --shadow-3: 0 14px 40px color-mix(in srgb, #000 70%, transparent);
+}
+
+html[data-workshop-bg="velvet"] body::before {
+  background-image:
+    /* Warm gold crescent with violet halo — focal, upper right */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cdefs%3E%3CradialGradient id='vh' cx='50%25' cy='50%25' r='62%25'%3E%3Cstop offset='0%25' stop-color='%23f4d8a0' stop-opacity='0.32'/%3E%3Cstop offset='42%25' stop-color='%23c890d8' stop-opacity='0.20'/%3E%3Cstop offset='100%25' stop-color='%23000' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='160' cy='140' r='118' fill='url(%23vh)'/%3E%3Ccircle cx='160' cy='140' r='72' fill='%23e8c878' fill-opacity='0.85'/%3E%3Ccircle cx='184' cy='128' r='68' fill='%23160a1c'/%3E%3C/svg%3E"),
+    /* Jewel stars + feathers + moth silhouettes + drifting petals + tiny sparkles — dense tile */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='460' height='460'%3E%3Cg fill='%23f4d8a0' fill-opacity='0.60'%3E%3Cpath d='M68 88 L70 92 L74 94 L70 96 L68 100 L66 96 L62 94 L66 92 Z'/%3E%3Cpath d='M218 148 L220 152 L224 154 L220 156 L218 160 L216 156 L212 154 L216 152 Z'/%3E%3Cpath d='M340 96 L342 100 L346 102 L342 104 L340 108 L338 104 L334 102 L338 100 Z'/%3E%3Cpath d='M114 268 L116 272 L120 274 L116 276 L114 280 L112 276 L108 274 L112 272 Z'/%3E%3Cpath d='M268 318 L270 322 L274 324 L270 326 L268 330 L266 326 L262 324 L266 322 Z'/%3E%3Cpath d='M358 268 L360 272 L364 274 L360 276 L358 280 L356 276 L352 274 L356 272 Z'/%3E%3Cpath d='M178 60 L180 64 L184 66 L180 68 L178 72 L176 68 L172 66 L176 64 Z'/%3E%3Cpath d='M44 348 L46 352 L50 354 L46 356 L44 360 L42 356 L38 354 L42 352 Z'/%3E%3Cpath d='M408 178 L410 182 L414 184 L410 186 L408 190 L406 186 L402 184 L406 182 Z'/%3E%3Cpath d='M306 412 L308 416 L312 418 L308 420 L306 424 L304 420 L300 418 L304 416 Z'/%3E%3Cpath d='M148 410 L150 414 L154 416 L150 418 L148 422 L146 418 L142 416 L146 414 Z'/%3E%3Cpath d='M24 198 L26 202 L30 204 L26 206 L24 210 L22 206 L18 204 L22 202 Z'/%3E%3Cpath d='M420 56 L422 60 L426 62 L422 64 L420 68 L418 64 L414 62 L418 60 Z'/%3E%3C/g%3E%3Cg fill='%23e0c0f0' fill-opacity='0.30'%3E%3Cpath d='M132 196 Q138 194 144 200 Q150 206 144 212 Q138 218 132 212 Q126 206 132 196 Z' transform='rotate(28 138 204)'/%3E%3Cpath d='M298 226 Q304 224 310 230 Q316 236 310 242 Q304 248 298 242 Q292 236 298 226 Z' transform='rotate(-22 304 234)'/%3E%3Cpath d='M76 162 Q82 160 88 166 Q94 172 88 178 Q82 184 76 178 Q70 172 76 162 Z' transform='rotate(46 82 170)'/%3E%3Cpath d='M226 358 Q232 356 238 362 Q244 368 238 374 Q232 380 226 374 Q220 368 226 358 Z' transform='rotate(-12 232 366)'/%3E%3Cpath d='M386 358 Q392 356 398 362 Q404 368 398 374 Q392 380 386 374 Q380 368 386 358 Z' transform='rotate(38 392 366)'/%3E%3Cpath d='M156 96 Q162 94 168 100 Q174 106 168 112 Q162 118 156 112 Q150 106 156 96 Z' transform='rotate(-30 162 104)'/%3E%3C/g%3E%3Cg fill='%23c4a8e8' fill-opacity='0.34'%3E%3Cg transform='translate(94 246)'%3E%3Cellipse cx='-4' cy='0' rx='6' ry='3' transform='rotate(-22)'/%3E%3Cellipse cx='4' cy='0' rx='6' ry='3' transform='rotate(22)'/%3E%3Crect x='-0.5' y='-2.4' width='1' height='5' fill='%23a888d0'/%3E%3C/g%3E%3Cg transform='translate(248 90)'%3E%3Cellipse cx='-3.4' cy='0' rx='5' ry='2.4' transform='rotate(-26)'/%3E%3Cellipse cx='3.4' cy='0' rx='5' ry='2.4' transform='rotate(26)'/%3E%3Crect x='-0.4' y='-2' width='0.8' height='4' fill='%23a888d0'/%3E%3C/g%3E%3Cg transform='translate(372 196)'%3E%3Cellipse cx='-4' cy='0' rx='6' ry='3' transform='rotate(-18)'/%3E%3Cellipse cx='4' cy='0' rx='6' ry='3' transform='rotate(18)'/%3E%3Crect x='-0.5' y='-2.4' width='1' height='5' fill='%23a888d0'/%3E%3C/g%3E%3Cg transform='translate(54 388)'%3E%3Cellipse cx='-3.6' cy='0' rx='5.4' ry='2.6' transform='rotate(-28)'/%3E%3Cellipse cx='3.6' cy='0' rx='5.4' ry='2.6' transform='rotate(28)'/%3E%3Crect x='-0.4' y='-2.2' width='0.8' height='4.4' fill='%23a888d0'/%3E%3C/g%3E%3Cg transform='translate(202 296)'%3E%3Cellipse cx='-3.4' cy='0' rx='5' ry='2.4' transform='rotate(-22)'/%3E%3Cellipse cx='3.4' cy='0' rx='5' ry='2.4' transform='rotate(22)'/%3E%3Crect x='-0.4' y='-2' width='0.8' height='4' fill='%23a888d0'/%3E%3C/g%3E%3C/g%3E%3Cg fill='%23f4c0d8' fill-opacity='0.36'%3E%3Cellipse cx='322' cy='52' rx='2.4' ry='4' transform='rotate(28 322 52)'/%3E%3Cellipse cx='184' cy='244' rx='2.2' ry='3.6' transform='rotate(-18 184 244)'/%3E%3Cellipse cx='438' cy='270' rx='2.4' ry='4' transform='rotate(48 438 270)'/%3E%3Cellipse cx='124' cy='340' rx='2.0' ry='3.2' transform='rotate(-32 124 340)'/%3E%3Cellipse cx='258' cy='160' rx='2.2' ry='3.6' transform='rotate(58 258 160)'/%3E%3Cellipse cx='42' cy='52' rx='2.2' ry='3.6' transform='rotate(-44 42 52)'/%3E%3Cellipse cx='402' cy='438' rx='2.4' ry='4' transform='rotate(18 402 438)'/%3E%3C/g%3E%3Cg fill='%23ffe0a8' fill-opacity='0.36'%3E%3Ccircle cx='200' cy='44' r='0.7'/%3E%3Ccircle cx='86' cy='124' r='0.6'/%3E%3Ccircle cx='298' cy='180' r='0.7'/%3E%3Ccircle cx='350' cy='340' r='0.7'/%3E%3Ccircle cx='162' cy='176' r='0.6'/%3E%3Ccircle cx='62' cy='292' r='0.7'/%3E%3Ccircle cx='246' cy='414' r='0.6'/%3E%3Ccircle cx='414' cy='370' r='0.7'/%3E%3Ccircle cx='132' cy='446' r='0.6'/%3E%3C/g%3E%3C/svg%3E"),
+    radial-gradient(circle 80px at 18% 32%, rgba(190, 160, 200, 0.12), transparent 60%),
+    radial-gradient(circle 60px at 72% 22%, rgba(170, 140, 190, 0.11), transparent 62%),
+    radial-gradient(circle 100px at 32% 78%, rgba(198, 160, 100, 0.09), transparent 65%),
+    radial-gradient(circle 70px at 84% 68%, rgba(190, 150, 180, 0.11), transparent 62%),
+    radial-gradient(circle 50px at 50% 50%, rgba(150, 120, 180, 0.08), transparent 65%),
+    radial-gradient(ellipse 90% 60% at 50% 0%, var(--ambient-a), transparent 65%),
+    radial-gradient(ellipse 100% 50% at 50% 100%, var(--ambient-d), transparent 70%);
+  background-size: 320px 320px, 460px 460px, 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
+  background-position: 88% 12%, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0;
+  background-repeat: no-repeat, repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+  animation: velvet-bokeh 224s ease-in-out infinite;
+}
+
+html[data-workshop-bg="velvet"]::after {
+  background-image:
+    radial-gradient(ellipse 70% 60% at 28% 22%, color-mix(in srgb, #9050d0 30%, transparent), transparent 68%),
+    radial-gradient(ellipse 60% 50% at 78% 30%, color-mix(in srgb, #b070c8 26%, transparent), transparent 70%),
+    radial-gradient(ellipse 75% 60% at 32% 78%, color-mix(in srgb, #6a3aa0 26%, transparent), transparent 70%),
+    radial-gradient(ellipse 60% 50% at 82% 78%, color-mix(in srgb, #c890c0 24%, transparent), transparent 70%);
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  mix-blend-mode: screen;
+  opacity: var(--after-opacity);
+  animation: velvet-fall 360s ease-in-out infinite;
+}
+
+@keyframes velvet-bokeh {
+  0%   { transform: translateY(0%); }
+  50%  { transform: translateY(-1.5%); }
+  100% { transform: translateY(0%); }
+}
+
+@keyframes velvet-fall {
+  0%   { opacity: 0.38; filter: hue-rotate(0deg); }
+  16%  { opacity: 0.46; filter: hue-rotate(10deg); }
+  28%  { opacity: 0;    filter: hue-rotate(15deg); }
+  42%  { opacity: 0;    filter: hue-rotate(8deg); }
+  56%  { opacity: 0.42; filter: hue-rotate(-6deg); }
+  70%  { opacity: 0.36; filter: hue-rotate(-10deg); }
+  80%  { opacity: 0;    filter: hue-rotate(-4deg); }
+  90%  { opacity: 0;    filter: hue-rotate(0deg); }
+  100% { opacity: 0.38; filter: hue-rotate(0deg); }
+}
+
+html[data-backdrop-motion="off"][data-workshop-bg="velvet"] body::before,
+html[data-backdrop-motion="off"][data-workshop-bg="velvet"]::after {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-workshop-bg="velvet"] body::before,
+  html[data-workshop-bg="velvet"]::after { animation: none; }
+}
+
+/* ===== themes/linen.css ===== */
+
+html[data-workshop-bg="linen"] {
+  color-scheme: light;
+  --bg: #ede6d4;
+  --surface: #f5f0e0;
+  --surface-2: #e8e1cc;
+  --surface-elevated: #faf6ea;
+  --border: #cabd9d;
+  --text: #3a322a;
+  --muted: #786e5e;
+  --accent: #94732d;
+  --accent-soft: color-mix(in srgb, var(--accent) 20%, transparent);
+  --selection-bg: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  --selection-fg: var(--text);
+  --danger: #9c4438;
+  --net-line: rgba(120, 100, 70, 0.05);
+  --ambient-a: rgba(180, 160, 120, 0.12);
+  --ambient-b: rgba(200, 185, 155, 0.10);
+  --ambient-c: rgba(160, 140, 100, 0.08);
+  --ambient-d: rgba(120, 100, 70, 0.10);
+  --shine-top: rgba(250, 244, 226, 0.28);
+  --shine-mid: rgba(220, 206, 174, 0.14);
+  --after-opacity: 0.42;
+  --shadow-1: 0 3px 12px color-mix(in srgb, #6a4a20 10%, transparent);
+  --shadow-2: 0 5px 18px color-mix(in srgb, #6a4a20 14%, transparent);
+  --shadow-3: 0 12px 32px color-mix(in srgb, #6a4a20 18%, transparent);
+}
+
+html[data-workshop-bg="linen"] body::before {
+  background-image:
+    /* Embroidered tonal crescent — focal, cream-on-cream watermark */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cdefs%3E%3CradialGradient id='lh' cx='50%25' cy='50%25' r='58%25'%3E%3Cstop offset='0%25' stop-color='%238a6a3a' stop-opacity='0.18'/%3E%3Cstop offset='100%25' stop-color='%238a6a3a' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='136' cy='124' r='96' fill='url(%23lh)'/%3E%3Ccircle cx='136' cy='124' r='62' fill='%238a6a3a' fill-opacity='0.20'/%3E%3Ccircle cx='154' cy='114' r='58' fill='%23f4ecdc'/%3E%3Cpath d='M118 80 Q142 78 168 96' fill='none' stroke='%238a6a3a' stroke-opacity='0.22' stroke-width='0.6' stroke-dasharray='1.6 2'/%3E%3Cpath d='M104 132 Q116 158 144 172' fill='none' stroke='%238a6a3a' stroke-opacity='0.18' stroke-width='0.55' stroke-dasharray='1.4 2'/%3E%3C/svg%3E"),
+    /* Florets, cross-stitches, leaf stitches, herringbone, running stitch, knots — dense tile */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='340' height='340'%3E%3Cg stroke='%238a6a3a' stroke-opacity='0.40' stroke-width='0.9' stroke-linecap='round' fill='none'%3E%3Cg transform='translate(48 56)'%3E%3Cellipse cx='0' cy='-6' rx='2.5' ry='4'/%3E%3Cellipse cx='6' cy='0' rx='4' ry='2.5'/%3E%3Cellipse cx='0' cy='6' rx='2.5' ry='4'/%3E%3Cellipse cx='-6' cy='0' rx='4' ry='2.5'/%3E%3Ccircle cx='0' cy='0' r='1.4' fill='%238a6a3a' fill-opacity='0.46' stroke='none'/%3E%3C/g%3E%3Cg transform='translate(244 220)'%3E%3Cellipse cx='0' cy='-6' rx='2.5' ry='4'/%3E%3Cellipse cx='6' cy='0' rx='4' ry='2.5'/%3E%3Cellipse cx='0' cy='6' rx='2.5' ry='4'/%3E%3Cellipse cx='-6' cy='0' rx='4' ry='2.5'/%3E%3Ccircle cx='0' cy='0' r='1.4' fill='%238a6a3a' fill-opacity='0.46' stroke='none'/%3E%3C/g%3E%3Cg transform='translate(290 84)'%3E%3Cellipse cx='0' cy='-5' rx='2' ry='3.4'/%3E%3Cellipse cx='5' cy='0' rx='3.4' ry='2'/%3E%3Cellipse cx='0' cy='5' rx='2' ry='3.4'/%3E%3Cellipse cx='-5' cy='0' rx='3.4' ry='2'/%3E%3Ccircle cx='0' cy='0' r='1.2' fill='%238a6a3a' fill-opacity='0.42' stroke='none'/%3E%3C/g%3E%3Cg transform='translate(96 246)'%3E%3Cellipse cx='0' cy='-5' rx='2' ry='3.4'/%3E%3Cellipse cx='5' cy='0' rx='3.4' ry='2'/%3E%3Cellipse cx='0' cy='5' rx='2' ry='3.4'/%3E%3Cellipse cx='-5' cy='0' rx='3.4' ry='2'/%3E%3Ccircle cx='0' cy='0' r='1.2' fill='%238a6a3a' fill-opacity='0.42' stroke='none'/%3E%3C/g%3E%3Cg transform='translate(126 130)'%3E%3Cpath d='M-4 -4 L4 4 M-4 4 L4 -4'/%3E%3C/g%3E%3Cg transform='translate(180 60)'%3E%3Cpath d='M-4 -4 L4 4 M-4 4 L4 -4'/%3E%3C/g%3E%3Cg transform='translate(72 198)'%3E%3Cpath d='M-4 -4 L4 4 M-4 4 L4 -4'/%3E%3C/g%3E%3Cg transform='translate(310 158)'%3E%3Cpath d='M-4 -4 L4 4 M-4 4 L4 -4'/%3E%3C/g%3E%3Cg transform='translate(38 308)'%3E%3Cpath d='M-4 -4 L4 4 M-4 4 L4 -4'/%3E%3C/g%3E%3Cg transform='translate(168 286)'%3E%3Cpath d='M-4 -4 L4 4 M-4 4 L4 -4'/%3E%3C/g%3E%3Cg transform='translate(266 38)'%3E%3Cpath d='M-4 -4 L4 4 M-4 4 L4 -4'/%3E%3C/g%3E%3Cg transform='translate(160 168)'%3E%3Cpath d='M-5 0 Q-3 -4 0 -3 Q3 -2 0 2 Q-3 6 -5 0 Z' fill='%238a6a3a' fill-opacity='0.30' stroke='%238a6a3a' stroke-opacity='0.35'/%3E%3Cpath d='M0 -3 L0 4' stroke-width='0.6'/%3E%3C/g%3E%3Cg transform='translate(58 132) rotate(34)'%3E%3Cpath d='M-5 0 Q-3 -4 0 -3 Q3 -2 0 2 Q-3 6 -5 0 Z' fill='%238a6a3a' fill-opacity='0.30' stroke='%238a6a3a' stroke-opacity='0.35'/%3E%3Cpath d='M0 -3 L0 4' stroke-width='0.6'/%3E%3C/g%3E%3Cg transform='translate(218 110) rotate(-20)'%3E%3Cpath d='M-5 0 Q-3 -4 0 -3 Q3 -2 0 2 Q-3 6 -5 0 Z' fill='%238a6a3a' fill-opacity='0.30' stroke='%238a6a3a' stroke-opacity='0.35'/%3E%3Cpath d='M0 -3 L0 4' stroke-width='0.6'/%3E%3C/g%3E%3Cg transform='translate(290 280) rotate(48)'%3E%3Cpath d='M-5 0 Q-3 -4 0 -3 Q3 -2 0 2 Q-3 6 -5 0 Z' fill='%238a6a3a' fill-opacity='0.28' stroke='%238a6a3a' stroke-opacity='0.32'/%3E%3Cpath d='M0 -3 L0 4' stroke-width='0.6'/%3E%3C/g%3E%3Cg transform='translate(112 88)'%3E%3Cpath d='M-5 -2 L-3 0 L-1 -2 L1 0 L3 -2 L5 0' stroke-width='0.7'/%3E%3Cpath d='M-5 2 L-3 0 L-1 2 L1 0 L3 2 L5 0' stroke-width='0.7'/%3E%3C/g%3E%3Cg transform='translate(232 280)'%3E%3Cpath d='M-5 -2 L-3 0 L-1 -2 L1 0 L3 -2 L5 0' stroke-width='0.7'/%3E%3Cpath d='M-5 2 L-3 0 L-1 2 L1 0 L3 2 L5 0' stroke-width='0.7'/%3E%3C/g%3E%3Cg transform='translate(308 232)'%3E%3Cpath d='M-5 -2 L-3 0 L-1 -2 L1 0 L3 -2 L5 0' stroke-width='0.7'/%3E%3Cpath d='M-5 2 L-3 0 L-1 2 L1 0 L3 2 L5 0' stroke-width='0.7'/%3E%3C/g%3E%3Cg stroke-dasharray='2.4 2.4' stroke-width='0.7' stroke-opacity='0.32'%3E%3Cpath d='M28 16 L96 16'/%3E%3Cpath d='M192 200 L268 200'/%3E%3Cpath d='M134 322 L208 322'/%3E%3Cpath d='M14 220 L86 220'/%3E%3C/g%3E%3C/g%3E%3Cg fill='%238a6a3a' fill-opacity='0.34'%3E%3Ccircle cx='100' cy='38' r='1.2'/%3E%3Ccircle cx='150' cy='220' r='1.2'/%3E%3Ccircle cx='234' cy='42' r='1.0'/%3E%3Ccircle cx='38' cy='240' r='1.0'/%3E%3Ccircle cx='248' cy='254' r='1.2'/%3E%3Ccircle cx='30' cy='150' r='1.0'/%3E%3Ccircle cx='322' cy='44' r='1.0'/%3E%3Ccircle cx='196' cy='244' r='0.9'/%3E%3Ccircle cx='276' cy='312' r='1.1'/%3E%3Ccircle cx='328' cy='128' r='1.0'/%3E%3Ccircle cx='84' cy='280' r='1.0'/%3E%3Ccircle cx='196' cy='324' r='0.9'/%3E%3C/g%3E%3C/svg%3E"),
+    /* Woven texture — softer threads */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Cpath fill='none' stroke='%23a48a52' stroke-opacity='0.16' stroke-width='0.7' d='M0 4 H40 M0 12 H40 M0 20 H40 M0 28 H40 M0 36 H40'/%3E%3Cpath fill='none' stroke='%23906c30' stroke-opacity='0.12' stroke-width='0.6' d='M4 0 V40 M12 0 V40 M20 0 V40 M28 0 V40 M36 0 V40'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse 90% 80% at 0% 0%, var(--shine-top), transparent 65%),
+    radial-gradient(ellipse 80% 60% at 100% 100%, var(--ambient-d), transparent 70%);
+  background-size: 260px 260px, 340px 340px, 40px 40px, 100% 100%, 100% 100%;
+  background-position: 90% 12%, 0 0, 0 0, 0 0, 0 0;
+  background-repeat: no-repeat, repeat, repeat, no-repeat, no-repeat;
+  animation: linen-breathe 188s ease-in-out infinite;
+}
+
+html[data-workshop-bg="linen"]::after {
+  background-image:
+    radial-gradient(ellipse 70% 55% at 22% 28%, color-mix(in srgb, #c8a868 32%, transparent), transparent 70%),
+    radial-gradient(ellipse 60% 50% at 80% 32%, color-mix(in srgb, #a48450 24%, transparent), transparent 72%),
+    radial-gradient(ellipse 75% 55% at 30% 80%, color-mix(in srgb, #b89058 22%, transparent), transparent 72%),
+    radial-gradient(ellipse 65% 50% at 80% 78%, color-mix(in srgb, #d4b878 24%, transparent), transparent 70%);
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  mix-blend-mode: multiply;
+  opacity: var(--after-opacity);
+  animation: linen-drift 380s ease-in-out infinite;
+}
+
+@keyframes linen-breathe {
+  0%   { opacity: 0.96; }
+  50%  { opacity: 1.00; }
+  100% { opacity: 0.96; }
+}
+
+@keyframes linen-drift {
+  0%   { opacity: 0.42; transform: translate(0%, 0%); }
+  18%  { opacity: 0.48; transform: translate(0.5%, 0.3%); }
+  30%  { opacity: 0;    transform: translate(0.8%, 0.4%); }
+  44%  { opacity: 0;    transform: translate(1%, 0.5%); }
+  58%  { opacity: 0.44; transform: translate(0.8%, 0.4%); }
+  72%  { opacity: 0.40; transform: translate(0.4%, 0.2%); }
+  84%  { opacity: 0;    transform: translate(0.2%, 0.1%); }
+  94%  { opacity: 0;    transform: translate(0.1%, 0%); }
+  100% { opacity: 0.42; transform: translate(0%, 0%); }
+}
+
+html[data-backdrop-motion="off"][data-workshop-bg="linen"] body::before,
+html[data-backdrop-motion="off"][data-workshop-bg="linen"]::after {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-workshop-bg="linen"] body::before,
+  html[data-workshop-bg="linen"]::after { animation: none; }
+}
+
+/* ===== themes/apricotfog.css ===== */
+
+html[data-workshop-bg="apricotfog"] {
+  color-scheme: light;
+  --bg: #ece1d6;
+  --surface: #f3eae0;
+  --surface-2: #e6dccf;
+  --surface-elevated: #f8f1e6;
+  --border: #cbb9a4;
+  --text: #2c2620;
+  --muted: #6c6052;
+  --accent: #6c8c8c;
+  --accent-soft: color-mix(in srgb, var(--accent) 20%, transparent);
+  --selection-bg: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  --selection-fg: var(--text);
+  --danger: #a05044;
+  --net-line: rgba(130, 100, 76, 0.045);
+  --ambient-a: rgba(220, 175, 140, 0.14);
+  --ambient-b: rgba(140, 170, 170, 0.12);
+  --ambient-c: rgba(200, 160, 130, 0.10);
+  --ambient-d: rgba(100, 130, 130, 0.12);
+  --shine-top: rgba(248, 232, 212, 0.30);
+  --shine-mid: rgba(228, 200, 174, 0.15);
+  --after-opacity: 0.42;
+  --shadow-1: 0 3px 12px color-mix(in srgb, #6a5040 10%, transparent);
+  --shadow-2: 0 5px 18px color-mix(in srgb, #6a5040 14%, transparent);
+  --shadow-3: 0 12px 32px color-mix(in srgb, #6a5040 18%, transparent);
+}
+
+html[data-workshop-bg="apricotfog"] body::before {
+  background-image:
+    /* Setting peach crescent — focal, low through fog */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='340' height='340'%3E%3Cdefs%3E%3CradialGradient id='ah' cx='50%25' cy='50%25' r='62%25'%3E%3Cstop offset='0%25' stop-color='%23ffc8a0' stop-opacity='0.50'/%3E%3Cstop offset='52%25' stop-color='%23ff9a90' stop-opacity='0.22'/%3E%3Cstop offset='100%25' stop-color='%23000' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='170' cy='168' r='128' fill='url(%23ah)'/%3E%3Ccircle cx='170' cy='168' r='78' fill='%23ffb088' fill-opacity='0.88'/%3E%3Ccircle cx='192' cy='154' r='72' fill='%23f5e8df'/%3E%3C/svg%3E"),
+    /* Birds + dragonflies + reeds + ducks + lily pads + distant boats — dense tile */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='520'%3E%3Cg stroke='%234a5d62' stroke-opacity='0.52' stroke-width='1.1' stroke-linecap='round' fill='none'%3E%3Cpath d='M62 88 L72 82 L82 88'/%3E%3Cpath d='M148 64 L156 60 L164 64'/%3E%3Cpath d='M232 96 L242 90 L252 96'/%3E%3Cpath d='M328 72 L336 68 L344 72'/%3E%3Cpath d='M398 110 L408 104 L418 110'/%3E%3Cpath d='M108 142 L116 138 L124 142'/%3E%3Cpath d='M276 154 L286 148 L296 154'/%3E%3Cpath d='M44 178 L52 174 L60 178'/%3E%3Cpath d='M194 200 L202 196 L210 200'/%3E%3Cpath d='M362 184 L370 180 L378 184'/%3E%3Cpath d='M480 78 L488 74 L496 78'/%3E%3Cpath d='M448 158 L456 154 L464 158'/%3E%3Cpath d='M134 218 L142 214 L150 218'/%3E%3C/g%3E%3Cg fill='%234a6a6c' fill-opacity='0.36'%3E%3Cellipse cx='64' cy='342' rx='18' ry='5'/%3E%3Cellipse cx='178' cy='376' rx='14' ry='4'/%3E%3Cellipse cx='298' cy='338' rx='20' ry='5.5'/%3E%3Cellipse cx='402' cy='382' rx='16' ry='4.5'/%3E%3Cellipse cx='130' cy='416' rx='22' ry='6'/%3E%3Cellipse cx='268' cy='420' rx='17' ry='5'/%3E%3Cellipse cx='32' cy='400' rx='15' ry='4'/%3E%3Cellipse cx='360' cy='436' rx='19' ry='5'/%3E%3Cellipse cx='462' cy='344' rx='16' ry='4.5'/%3E%3Cellipse cx='220' cy='464' rx='18' ry='5'/%3E%3C/g%3E%3Cg fill='%232a4244' fill-opacity='0.42'%3E%3Cpath d='M84 264 L116 264 L110 274 L90 274 Z'/%3E%3Cpath d='M88 252 L96 264 L88 264 Z'/%3E%3Cpath d='M254 286 L286 286 L280 296 L260 296 Z'/%3E%3Cpath d='M258 274 L266 286 L258 286 Z'/%3E%3Cpath d='M372 254 L398 254 L394 262 L376 262 Z'/%3E%3Cpath d='M376 244 L382 254 L376 254 Z'/%3E%3Cpath d='M164 288 L192 288 L188 296 L168 296 Z'/%3E%3Cpath d='M168 280 L174 288 L168 288 Z'/%3E%3Cpath d='M448 286 L476 286 L472 294 L452 294 Z'/%3E%3Cpath d='M452 278 L458 286 L452 286 Z'/%3E%3C/g%3E%3Cg transform='translate(86 220) rotate(14)' opacity='0.50'%3E%3Crect x='-0.5' y='-6' width='1' height='12' fill='%232a4244'/%3E%3Cellipse cx='-4' cy='-1' rx='4.5' ry='1.4' fill='%234a5d62' fill-opacity='0.62'/%3E%3Cellipse cx='4' cy='-1' rx='4.5' ry='1.4' fill='%234a5d62' fill-opacity='0.62'/%3E%3Cellipse cx='-3.5' cy='1.4' rx='3.6' ry='1.1' fill='%234a5d62' fill-opacity='0.58'/%3E%3Cellipse cx='3.5' cy='1.4' rx='3.6' ry='1.1' fill='%234a5d62' fill-opacity='0.58'/%3E%3C/g%3E%3Cg transform='translate(304 156) rotate(-12)' opacity='0.46'%3E%3Crect x='-0.5' y='-6' width='1' height='12' fill='%232a4244'/%3E%3Cellipse cx='-4' cy='-1' rx='4.5' ry='1.4' fill='%234a5d62' fill-opacity='0.62'/%3E%3Cellipse cx='4' cy='-1' rx='4.5' ry='1.4' fill='%234a5d62' fill-opacity='0.62'/%3E%3Cellipse cx='-3.5' cy='1.4' rx='3.6' ry='1.1' fill='%234a5d62' fill-opacity='0.58'/%3E%3Cellipse cx='3.5' cy='1.4' rx='3.6' ry='1.1' fill='%234a5d62' fill-opacity='0.58'/%3E%3C/g%3E%3Cg transform='translate(432 230) rotate(28)' opacity='0.46'%3E%3Crect x='-0.5' y='-5' width='1' height='10' fill='%232a4244'/%3E%3Cellipse cx='-4' cy='-1' rx='4.5' ry='1.4' fill='%234a5d62' fill-opacity='0.60'/%3E%3Cellipse cx='4' cy='-1' rx='4.5' ry='1.4' fill='%234a5d62' fill-opacity='0.60'/%3E%3C/g%3E%3Cg stroke='%23485a48' stroke-opacity='0.60' stroke-linecap='round' fill='none'%3E%3Cpath d='M220 380 L220 412' stroke-width='1.1'/%3E%3Cpath d='M226 388 L226 410' stroke-width='0.9'/%3E%3Cpath d='M214 388 L214 410' stroke-width='0.9'/%3E%3Cpath d='M88 472 L88 510' stroke-width='1.2'/%3E%3Cpath d='M94 480 L94 510' stroke-width='1.0'/%3E%3Cpath d='M82 478 L82 510' stroke-width='1.0'/%3E%3Cpath d='M380 488 L380 518' stroke-width='1.1'/%3E%3Cpath d='M386 494 L386 518' stroke-width='0.9'/%3E%3Cpath d='M374 494 L374 518' stroke-width='0.9'/%3E%3Cpath d='M484 416 L484 446' stroke-width='1.1'/%3E%3Cpath d='M490 424 L490 446' stroke-width='0.9'/%3E%3Cpath d='M478 422 L478 446' stroke-width='0.9'/%3E%3C/g%3E%3Cg fill='%232a4244' fill-opacity='0.40'%3E%3Cellipse cx='256' cy='358' rx='5' ry='2.4'/%3E%3Cpath d='M252 352 Q254 348 258 352 Q260 354 258 358' fill='none' stroke='%232a4244' stroke-width='0.9'/%3E%3Cellipse cx='420' cy='400' rx='4.4' ry='2.2'/%3E%3Cpath d='M416 394 Q418 391 422 394 Q424 396 422 400' fill='none' stroke='%232a4244' stroke-width='0.9'/%3E%3Cellipse cx='98' cy='382' rx='4.4' ry='2.2'/%3E%3Cpath d='M94 376 Q96 373 100 376 Q102 378 100 382' fill='none' stroke='%232a4244' stroke-width='0.9'/%3E%3C/g%3E%3C/svg%3E"),
+    radial-gradient(ellipse 120% 45% at 50% 6%, rgba(232, 184, 152, 0.30), transparent 62%),
+    radial-gradient(ellipse 110% 35% at 50% 38%, rgba(236, 208, 184, 0.22), transparent 66%),
+    radial-gradient(ellipse 130% 40% at 50% 100%, rgba(116, 142, 144, 0.20), transparent 62%),
+    radial-gradient(ellipse 100% 30% at 50% 70%, rgba(164, 188, 188, 0.14), transparent 66%);
+  background-size: 340px 340px, 520px 520px, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
+  background-position: 78% 64%, 0 0, 0 0, 0 0, 0 0, 0 0;
+  background-repeat: no-repeat, repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+  animation: apricotfog-drift 380s ease-in-out infinite;
+}
+
+html[data-workshop-bg="apricotfog"]::after {
+  background-image:
+    radial-gradient(ellipse 70% 55% at 22% 28%, color-mix(in srgb, #f4a070 32%, transparent), transparent 70%),
+    radial-gradient(ellipse 60% 50% at 78% 26%, color-mix(in srgb, #f8b890 28%, transparent), transparent 72%),
+    radial-gradient(ellipse 75% 55% at 32% 78%, color-mix(in srgb, #6a9a9a 22%, transparent), transparent 72%),
+    radial-gradient(ellipse 65% 50% at 82% 80%, color-mix(in srgb, #88b0b0 22%, transparent), transparent 70%);
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  mix-blend-mode: multiply;
+  opacity: var(--after-opacity);
+  animation: apricotfog-bands 340s ease-in-out infinite;
+}
+
+@keyframes apricotfog-drift {
+  0%   { transform: translateY(0%); }
+  50%  { transform: translateY(-1%); }
+  100% { transform: translateY(0%); }
+}
+
+@keyframes apricotfog-bands {
+  0%   { opacity: 0.42; transform: translateX(0%); }
+  16%  { opacity: 0.48; transform: translateX(0.6%); }
+  28%  { opacity: 0;    transform: translateX(1%); }
+  42%  { opacity: 0;    transform: translateX(1.4%); }
+  56%  { opacity: 0.44; transform: translateX(1.2%); }
+  70%  { opacity: 0.40; transform: translateX(0.6%); }
+  82%  { opacity: 0;    transform: translateX(0.2%); }
+  92%  { opacity: 0;    transform: translateX(0%); }
+  100% { opacity: 0.42; transform: translateX(0%); }
+}
+
+html[data-backdrop-motion="off"][data-workshop-bg="apricotfog"] body::before,
+html[data-backdrop-motion="off"][data-workshop-bg="apricotfog"]::after {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-workshop-bg="apricotfog"] body::before,
+  html[data-workshop-bg="apricotfog"]::after { animation: none; }
+}
+
+/* ===== themes/inkwell.css ===== */
+
+html[data-workshop-bg="inkwell"] {
+  color-scheme: light;
+  --bg: #ede7d8;
+  --surface: #f4eee0;
+  --surface-2: #e8e2d2;
+  --surface-elevated: #f8f3e6;
+  --border: #c4b89a;
+  --text: #221f18;
+  --muted: #5e574c;
+  --accent: #97543e;
+  --accent-soft: color-mix(in srgb, var(--accent) 20%, transparent);
+  --selection-bg: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  --selection-fg: var(--text);
+  --danger: #8e3a2c;
+  --net-line: rgba(40, 30, 22, 0.06);
+  --ambient-a: rgba(70, 50, 36, 0.10);
+  --ambient-b: rgba(150, 84, 62, 0.07);
+  --ambient-c: rgba(86, 66, 46, 0.09);
+  --ambient-d: rgba(20, 14, 10, 0.14);
+  --shine-top: rgba(248, 240, 224, 0.28);
+  --shine-mid: rgba(222, 210, 182, 0.14);
+  --after-opacity: 0.42;
+  --shadow-1: 0 3px 12px color-mix(in srgb, #2a1a10 10%, transparent);
+  --shadow-2: 0 5px 18px color-mix(in srgb, #2a1a10 14%, transparent);
+  --shadow-3: 0 12px 32px color-mix(in srgb, #2a1a10 18%, transparent);
+}
+
+html[data-workshop-bg="inkwell"] body::before {
+  background-image:
+    /* Sumi-brushed crescent with vermilion seal — focal, single brushstroke */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cdefs%3E%3CradialGradient id='ih' cx='50%25' cy='50%25' r='60%25'%3E%3Cstop offset='0%25' stop-color='%231a1410' stop-opacity='0.14'/%3E%3Cstop offset='100%25' stop-color='%231a1410' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='150' cy='130' r='110' fill='url(%23ih)'/%3E%3Cpath d='M150 56 Q98 60 80 116 Q66 168 102 200 Q138 232 184 220 Q142 222 116 188 Q92 154 104 116 Q116 80 150 70 Q156 68 162 67 Z' fill='%231a1410' fill-opacity='0.78'/%3E%3Cpath d='M104 76 Q92 88 86 100' fill='none' stroke='%231a1410' stroke-opacity='0.30' stroke-width='1.4' stroke-linecap='round'/%3E%3Cpath d='M180 218 Q188 214 196 208' fill='none' stroke='%231a1410' stroke-opacity='0.26' stroke-width='1.2' stroke-linecap='round'/%3E%3Crect x='228' y='230' width='34' height='34' fill='%2397543e' fill-opacity='0.68' rx='2'/%3E%3Cpath d='M236 240 H254 M236 248 H254 M236 256 H254' stroke='%23f5efe2' stroke-width='1.2' stroke-opacity='0.85'/%3E%3C/svg%3E"),
+    /* Bamboo leaves, plum blossoms, cherry petals, haiku marks, crane, scatter — dense sumi-e tile */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='560' height='560'%3E%3Cg fill='%231a1410'%3E%3Cpath fill-opacity='0.44' d='M62 96 Q86 84 108 96 Q118 108 102 116 Q88 122 70 116 Q56 108 62 96 Z' transform='rotate(28 84 106)'/%3E%3Cpath fill-opacity='0.40' d='M70 110 Q92 100 110 112 Q116 122 100 126 Q86 128 74 122 Q62 116 70 110 Z' transform='rotate(34 90 118)'/%3E%3Cpath fill-opacity='0.38' d='M308 156 Q330 144 352 156 Q360 168 344 174 Q330 180 316 174 Q302 168 308 156 Z' transform='rotate(-22 330 166)'/%3E%3Cpath fill-opacity='0.42' d='M312 172 Q332 162 350 172 Q358 184 344 188 Q332 192 320 188 Q308 182 312 172 Z' transform='rotate(-18 332 180)'/%3E%3Cpath fill-opacity='0.40' d='M182 306 Q204 294 224 306 Q232 318 218 324 Q204 328 192 324 Q178 318 182 306 Z' transform='rotate(48 204 316)'/%3E%3Cpath fill-opacity='0.36' d='M186 322 Q206 314 222 324 Q230 334 218 338 Q206 340 196 336 Q184 332 186 322 Z' transform='rotate(54 206 330)'/%3E%3Cpath fill-opacity='0.38' d='M388 372 Q408 360 430 372 Q438 384 422 390 Q408 394 396 390 Q382 384 388 372 Z' transform='rotate(-32 410 382)'/%3E%3Cpath fill-opacity='0.40' d='M462 76 Q484 64 504 76 Q512 86 496 92 Q482 98 470 94 Q458 88 462 76 Z' transform='rotate(40 482 84)'/%3E%3Cpath fill-opacity='0.36' d='M468 92 Q488 84 504 92 Q510 102 496 106 Q484 110 472 106 Q460 102 468 92 Z' transform='rotate(46 484 100)'/%3E%3Cpath fill-opacity='0.38' d='M72 396 Q92 384 112 396 Q120 408 106 412 Q92 416 82 412 Q70 406 72 396 Z' transform='rotate(-26 92 404)'/%3E%3Cpath fill-opacity='0.36' d='M76 412 Q94 402 110 412 Q118 422 104 426 Q94 430 84 424 Q72 420 76 412 Z' transform='rotate(-22 92 420)'/%3E%3C/g%3E%3Cg stroke='%231a1410' stroke-width='1.0' stroke-linecap='round'%3E%3Cpath stroke-opacity='0.44' d='M210 78 L228 78'/%3E%3Cpath stroke-opacity='0.40' d='M216 86 L232 86'/%3E%3Cpath stroke-opacity='0.42' d='M214 94 L240 94'/%3E%3Cpath stroke-opacity='0.42' d='M64 222 L82 222'/%3E%3Cpath stroke-opacity='0.38' d='M68 230 L90 230'/%3E%3Cpath stroke-opacity='0.42' d='M64 238 L84 238'/%3E%3Cpath stroke-opacity='0.42' d='M376 256 L394 256'/%3E%3Cpath stroke-opacity='0.38' d='M380 264 L400 264'/%3E%3Cpath stroke-opacity='0.40' d='M376 272 L392 272'/%3E%3Cpath stroke-opacity='0.42' d='M138 396 L158 396'/%3E%3Cpath stroke-opacity='0.38' d='M142 404 L162 404'/%3E%3Cpath stroke-opacity='0.42' d='M138 412 L156 412'/%3E%3Cpath stroke-opacity='0.42' d='M428 458 L448 458'/%3E%3Cpath stroke-opacity='0.38' d='M432 466 L450 466'/%3E%3Cpath stroke-opacity='0.40' d='M428 474 L446 474'/%3E%3Cpath stroke-opacity='0.40' d='M504 312 L522 312'/%3E%3Cpath stroke-opacity='0.36' d='M508 320 L524 320'/%3E%3Cpath stroke-opacity='0.40' d='M504 328 L520 328'/%3E%3C/g%3E%3Cg%3E%3Cg transform='translate(154 264)' fill='none' stroke='%231a1410' stroke-opacity='0.42' stroke-width='0.9'%3E%3Ccircle cx='-3' cy='-3' r='2.4'/%3E%3Ccircle cx='3' cy='-3' r='2.4'/%3E%3Ccircle cx='-4' cy='2' r='2.4'/%3E%3Ccircle cx='4' cy='2' r='2.4'/%3E%3Ccircle cx='0' cy='4' r='2.4'/%3E%3Ccircle cx='0' cy='0' r='1.1' fill='%231a1410' fill-opacity='0.45'/%3E%3C/g%3E%3Cg transform='translate(376 90)' fill='none' stroke='%231a1410' stroke-opacity='0.40' stroke-width='0.9'%3E%3Ccircle cx='-3' cy='-3' r='2.4'/%3E%3Ccircle cx='3' cy='-3' r='2.4'/%3E%3Ccircle cx='-4' cy='2' r='2.4'/%3E%3Ccircle cx='4' cy='2' r='2.4'/%3E%3Ccircle cx='0' cy='4' r='2.4'/%3E%3Ccircle cx='0' cy='0' r='1.1' fill='%231a1410' fill-opacity='0.44'/%3E%3C/g%3E%3Cg transform='translate(252 432)' fill='none' stroke='%231a1410' stroke-opacity='0.42' stroke-width='0.9'%3E%3Ccircle cx='-3' cy='-3' r='2.4'/%3E%3Ccircle cx='3' cy='-3' r='2.4'/%3E%3Ccircle cx='-4' cy='2' r='2.4'/%3E%3Ccircle cx='4' cy='2' r='2.4'/%3E%3Ccircle cx='0' cy='4' r='2.4'/%3E%3Ccircle cx='0' cy='0' r='1.1' fill='%231a1410' fill-opacity='0.46'/%3E%3C/g%3E%3Cg transform='translate(86 502)' fill='none' stroke='%231a1410' stroke-opacity='0.40' stroke-width='0.9'%3E%3Ccircle cx='-3' cy='-3' r='2.2'/%3E%3Ccircle cx='3' cy='-3' r='2.2'/%3E%3Ccircle cx='-4' cy='2' r='2.2'/%3E%3Ccircle cx='4' cy='2' r='2.2'/%3E%3Ccircle cx='0' cy='4' r='2.2'/%3E%3Ccircle cx='0' cy='0' r='1.0' fill='%231a1410' fill-opacity='0.44'/%3E%3C/g%3E%3C/g%3E%3Cg fill='%2397543e' fill-opacity='0.46'%3E%3Cellipse cx='118' cy='130' rx='2.4' ry='4' transform='rotate(28 118 130)'/%3E%3Cellipse cx='344' cy='322' rx='2.0' ry='3.4' transform='rotate(-22 344 322)'/%3E%3Cellipse cx='460' cy='220' rx='2.2' ry='3.6' transform='rotate(46 460 220)'/%3E%3Cellipse cx='220' cy='418' rx='1.8' ry='3.2' transform='rotate(-18 220 418)'/%3E%3Cellipse cx='52' cy='62' rx='2.0' ry='3.4' transform='rotate(64 52 62)'/%3E%3Cellipse cx='292' cy='102' rx='1.8' ry='3.0' transform='rotate(-44 292 102)'/%3E%3C/g%3E%3Cg fill='%231a1410'%3E%3Cg transform='translate(404 442)' opacity='0.46'%3E%3Cpath d='M-10 0 Q-6 -2 -2 0 Q0 2 6 -8 L10 -14' fill='none' stroke='%231a1410' stroke-width='0.8' stroke-linecap='round'/%3E%3Cellipse cx='-9' cy='1' rx='2.8' ry='1.4'/%3E%3Cpath d='M-7 -3 L-6 -6' fill='none' stroke='%231a1410' stroke-width='0.7'/%3E%3C/g%3E%3Cg transform='translate(58 178)' opacity='0.42'%3E%3Cpath d='M-9 0 Q-5 -2 -2 0 Q0 2 5 -7 L9 -12' fill='none' stroke='%231a1410' stroke-width='0.8' stroke-linecap='round'/%3E%3Cellipse cx='-8' cy='1' rx='2.4' ry='1.2'/%3E%3Cpath d='M-6 -3 L-5 -5' fill='none' stroke='%231a1410' stroke-width='0.7'/%3E%3C/g%3E%3C/g%3E%3Cg fill='%231a1410' fill-opacity='0.38'%3E%3Ccircle cx='150' cy='180' r='1.6'/%3E%3Ccircle cx='268' cy='240' r='1.4'/%3E%3Ccircle cx='420' cy='106' r='1.6'/%3E%3Ccircle cx='44' cy='320' r='1.4'/%3E%3Ccircle cx='322' cy='416' r='1.6'/%3E%3Ccircle cx='254' cy='62' r='1.4'/%3E%3Ccircle cx='508' cy='40' r='1.4'/%3E%3Ccircle cx='488' cy='378' r='1.6'/%3E%3Ccircle cx='28' cy='484' r='1.4'/%3E%3Ccircle cx='386' cy='208' r='1.4'/%3E%3Ccircle cx='160' cy='486' r='1.4'/%3E%3Ccircle cx='304' cy='358' r='1.4'/%3E%3C/g%3E%3C/svg%3E"),
+    radial-gradient(ellipse 90% 80% at 0% 0%, var(--shine-top), transparent 65%),
+    radial-gradient(ellipse 100% 60% at 100% 100%, var(--ambient-d), transparent 70%);
+  background-size: 300px 300px, 560px 560px, 100% 100%, 100% 100%;
+  background-position: 86% 14%, 0 0, 0 0, 0 0;
+  background-repeat: no-repeat, repeat, no-repeat, no-repeat;
+  animation: inkwell-breathe 168s ease-in-out infinite;
+}
+
+html[data-workshop-bg="inkwell"]::after {
+  background-image:
+    radial-gradient(ellipse 65% 50% at 26% 28%, color-mix(in srgb, #6a4a30 30%, transparent), transparent 70%),
+    radial-gradient(ellipse 55% 45% at 78% 32%, color-mix(in srgb, #a83824 22%, transparent), transparent 72%),
+    radial-gradient(ellipse 70% 55% at 32% 78%, color-mix(in srgb, #4a3624 26%, transparent), transparent 72%),
+    radial-gradient(ellipse 60% 50% at 82% 78%, color-mix(in srgb, #7a5a3c 22%, transparent), transparent 70%);
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  mix-blend-mode: multiply;
+  opacity: var(--after-opacity);
+  animation: inkwell-bleed 360s ease-in-out infinite;
+}
+
+@keyframes inkwell-breathe {
+  0%   { opacity: 0.94; }
+  50%  { opacity: 1.00; }
+  100% { opacity: 0.94; }
+}
+
+@keyframes inkwell-bleed {
+  0%   { opacity: 0.42; transform: scale(1.000); }
+  18%  { opacity: 0.48; transform: scale(1.008); }
+  30%  { opacity: 0;    transform: scale(1.012); }
+  44%  { opacity: 0;    transform: scale(1.012); }
+  58%  { opacity: 0.44; transform: scale(1.008); }
+  72%  { opacity: 0.40; transform: scale(1.004); }
+  84%  { opacity: 0;    transform: scale(1.002); }
+  94%  { opacity: 0;    transform: scale(1.000); }
+  100% { opacity: 0.42; transform: scale(1.000); }
+}
+
+html[data-backdrop-motion="off"][data-workshop-bg="inkwell"] body::before,
+html[data-backdrop-motion="off"][data-workshop-bg="inkwell"]::after {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-workshop-bg="inkwell"] body::before,
+  html[data-workshop-bg="inkwell"]::after { animation: none; }
+}
