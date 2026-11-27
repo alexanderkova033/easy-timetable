@@ -1,8 +1,19 @@
 import { formatDuration } from "../shared/time.js";
 
+const DAY_FULL = { Mon: "Monday", Tue: "Tuesday", Wed: "Wednesday", Thu: "Thursday", Fri: "Friday", Sat: "Saturday", Sun: "Sunday" };
+const SEVERITY_ORDER = { error: 0, warning: 1, success: 2, info: 3 };
+
+/** "Mon", "Mon and Tue", "Mon, Tue and Wed" */
+export function joinDays(labels) {
+  if (labels.length <= 1) return labels.join("");
+  return `${labels.slice(0, -1).join(", ")} and ${labels[labels.length - 1]}`;
+}
+
 /**
- * Build human-readable issues + fix hints for the fit banner / detail panel.
- * @param {ReturnType<import('./fit-diagnostics.js').computeFitDiagnostics>} diag
+ * Human-readable issues + fix hints for the fit banner / detail panel, grouped by cause:
+ * one issue per task that's too long (naming every day it doesn't fit), one line for all days with no
+ * free time, and the over-budget checks named by their worst day. Most severe first.
+ * @param {ReturnType<import('./fit-diagnostics.js').computeWeekFitDiagnostics>} diag
  */
 export function buildFitIssues(diag, { gapCount, taskCount }) {
   const issues = [];
@@ -37,33 +48,37 @@ export function buildFitIssues(diag, { gapCount, taskCount }) {
     return issues;
   }
 
+  // One issue per task, however many days it doesn't fit on.
+  const byTask = new Map();
   for (const t of diag.impossible) {
-    const where = t.dayLabel ? ` on ${t.dayLabel}` : "";
-    const wide = t.largestGapThatDay ?? diag.largestGap;
+    const key = t.id ?? t.name;
+    if (!byTask.has(key)) byTask.set(key, { task: t, days: [] });
+    byTask.get(key).days.push({ label: t.dayLabel, wide: t.largestGapThatDay ?? diag.largestGap });
+  }
+  for (const { task, days } of byTask.values()) {
+    const widths = new Set(days.map((d) => d.wide));
+    const where = days[0].label
+      ? widths.size === 1
+        ? ` on ${joinDays(days.map((d) => d.label))}, where the widest gap is ${formatDuration(days[0].wide)}`
+        : ` on ${days.map((d) => `${d.label} (widest gap ${formatDuration(d.wide)})`).join(", ")}`
+      : `; the widest gap is ${formatDuration(days[0].wide)}`;
     issues.push({
       severity: "error",
-      message: `“${t.name}”${where} needs at least ${formatDuration(t.min)}; widest gap that day is ${formatDuration(
-        wide,
-      )}.`,
+      message: `“${task.name}” needs at least ${formatDuration(task.min)}${where}.`,
       fixStep: 2,
       fixLabel: "Shorten minimum or split task",
     });
   }
 
+  const on = diag.worstDayLabel ? ` on ${DAY_FULL[diag.worstDayLabel] ?? diag.worstDayLabel}` : "";
   if (diag.impossible.length === 0 && diag.minNeed > diag.usable) {
     issues.push({
       severity: "error",
       message: `If every task uses its minimum time, you need ${formatDuration(
         diag.minNeed,
-      )}, but only ${formatDuration(diag.usable)} is usable after buffer.`,
+      )}${on}, but only ${formatDuration(diag.usable)} is usable after buffer. Add free time, or remove tasks or lower their minimums.`,
       fixStep: 1,
       fixLabel: "Add or widen gaps",
-    });
-    issues.push({
-      severity: "error",
-      message: "You can also remove tasks or lower minimum durations.",
-      fixStep: 2,
-      fixLabel: "Adjust tasks",
     });
   }
 
@@ -72,17 +87,13 @@ export function buildFitIssues(diag, { gapCount, taskCount }) {
       severity: "warning",
       message: `Maximum durations total ${formatDuration(
         diag.maxNeed,
-      )}—tighter than usable ${formatDuration(diag.usable)}. The plan works only if several tasks end short.`,
+      )}${on}, more than the ${formatDuration(diag.usable)} usable. The plan works only if several tasks end short.`,
       fixStep: 2,
       fixLabel: "Tighten max durations",
     });
   }
 
-  if (
-    diag.impossible.length === 0 &&
-    diag.minNeed <= diag.usable &&
-    diag.maxNeed <= diag.usable
-  ) {
+  if (diag.impossible.length === 0 && diag.minNeed <= diag.usable && diag.maxNeed <= diag.usable) {
     issues.push({
       severity: "success",
       message: `Looks workable: usable time ${formatDuration(diag.usable)} covers your minimum needs.`,
@@ -91,5 +102,20 @@ export function buildFitIssues(diag, { gapCount, taskCount }) {
     });
   }
 
-  return issues;
+  // Days without free time aren't an error: nothing is planned there. Say it once.
+  const empty = diag.emptyDays ?? [];
+  if (empty.length) {
+    const names = joinDays(empty.map((d) => DAY_FULL[d.dayLabel] ?? d.dayLabel));
+    issues.push({
+      severity: "info",
+      message:
+        empty.length === 1
+          ? `${names} has no free time, so nothing is planned that day.`
+          : `${names} have no free time, so nothing is planned on them.`,
+      fixStep: 1,
+      fixLabel: "Add free time",
+    });
+  }
+
+  return issues.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
 }

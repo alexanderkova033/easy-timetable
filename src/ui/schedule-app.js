@@ -107,6 +107,7 @@ export function bootstrapTimetableApp() {
       gapsByDay: profile().gapsByDay,
       tasks: profile().tasks,
       keepBuffer: profile().keepBuffer,
+      planWeekMondayISO: app.planWeekMonday,
     });
 
   const els = {
@@ -1094,19 +1095,36 @@ export function bootstrapTimetableApp() {
     renderFitIssuesList(issues);
   };
 
+  // At most 3 issues before "Show N more", so the week preview stays near the top (Design review item 7).
+  const FIT_ISSUES_SHOWN = 3;
+  let fitIssuesExpanded = false;
   const renderFitIssuesList = issues => {
     if (!els.fitIssues) return;
-    els.fitIssues.innerHTML = issues
-      .map(issue => {
-        const btn =
-          issue.fixStep != null
-            ? `<button type="button" class="fit-issue-fix" data-fix-step="${issue.fixStep}">${escapeHtml(
-                issue.fixLabel || "Open",
-              )}</button>`
-            : "";
-        return `<div class="fit-issue fit-issue-${issue.severity}"><p>${escapeHtml(issue.message)}</p>${btn}</div>`;
-      })
-      .join("");
+    const hidden = fitIssuesExpanded ? 0 : Math.max(0, issues.length - FIT_ISSUES_SHOWN);
+    const shown = hidden ? issues.slice(0, FIT_ISSUES_SHOWN) : issues;
+    els.fitIssues.innerHTML =
+      shown
+        .map(issue => {
+          const btn =
+            issue.fixStep != null
+              ? `<button type="button" class="fit-issue-fix" data-fix-step="${issue.fixStep}">${escapeHtml(
+                  issue.fixLabel || "Open",
+                )}</button>`
+              : "";
+          return `<div class="fit-issue fit-issue-${issue.severity}"><p>${escapeHtml(issue.message)}</p>${btn}</div>`;
+        })
+        .join("") +
+      (hidden
+        ? `<button type="button" class="ghost-btn fit-issues-more" data-fit-more>Show ${hidden} more</button>`
+        : "");
+    const more = els.fitIssues.querySelector("[data-fit-more]");
+    if (more) {
+      more.addEventListener("click", () => {
+        fitIssuesExpanded = true;
+        renderFitIssuesList(issues);
+        els.fitIssues.querySelectorAll(".fit-issue")[FIT_ISSUES_SHOWN]?.querySelector("button, p")?.focus?.();
+      });
+    }
   };
 
   const renderStats = () => {

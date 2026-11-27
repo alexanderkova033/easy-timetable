@@ -1,4 +1,6 @@
 import { totalGapMinutes, totalTaskMin, totalTaskMax, largestGapMinutes } from "../shared/aggregates.js";
+import { filterTasksForPlanDayAndWeekday } from "../tasks/task-deadlines.js";
+import { normalizePlanWeekMondayISO, planDayISOForWeekdayIndex } from "./plan-week.js";
 
 /**
  * Feasibility summary for gaps + tasks (pure).
@@ -23,30 +25,43 @@ export function computeFitDiagnostics({ gaps, tasks, keepBuffer }) {
 const DAY_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 /**
- * Feasibility across a week: same tasks, gaps vary per weekday index (0=Mon).
+ * Feasibility across a week: gaps vary per weekday index (0=Mon), and so do tasks — each day is checked
+ * only against the tasks the preview would place that day (repeat weekdays, and due dates when a plan
+ * week is given), exactly like computeWeekPreviews.
+ *
+ * A day with no free time is not an error: nothing is placed there, by the owner's choice. Such days are
+ * listed in `emptyDays` (only when some task would otherwise apply) and left out of every other check.
+ *
+ * `minNeed`, `maxNeed` and `usable` describe the worst day (the one whose minimum overshoots most, else
+ * whose maximum does, else the one with least room to spare), so `minNeed > usable` and
+ * `maxNeed > usable` still mean "some day won't fit" / "some day is tight".
  */
-export function computeWeekFitDiagnostics({ gapsByDay, tasks, keepBuffer }) {
-  const dayDiags = gapsByDay.map((gaps) => computeFitDiagnostics({ gaps, tasks, keepBuffer }));
-  const minNeed = dayDiags.length ? dayDiags[0].minNeed : 0;
-  const maxNeed = dayDiags.length ? dayDiags[0].maxNeed : 0;
-  const usableMin = dayDiags.length ? Math.min(...dayDiags.map((d) => d.usable)) : 0;
+export function computeWeekFitDiagnostics({ gapsByDay, tasks, keepBuffer, planWeekMondayISO = null }) {
+  const planMonday = normalizePlanWeekMondayISO(planWeekMondayISO) ?? null;
+  const tasksByDay = gapsByDay.map((_, dayIdx) =>
+    filterTasksForPlanDayAndWeekday(tasks, planMonday ? planDayISOForWeekdayIndex(planMonday, dayIdx) : null, dayIdx),
+  );
+  const dayDiags = gapsByDay.map((gaps, dayIdx) => computeFitDiagnostics({ gaps, tasks: tasksByDay[dayIdx], keepBuffer }));
   const largestGap = dayDiags.length ? Math.max(...dayDiags.map((d) => d.largestGap)) : 0;
 
+  const emptyDays = [];
   const impossible = [];
-  const seen = new Set();
+  let worst = null;
   dayDiags.forEach((d, dayIdx) => {
+    if (!tasksByDay[dayIdx].length) return;
+    if (!gapsByDay[dayIdx].length) {
+      emptyDays.push({ dayIndex: dayIdx, dayLabel: DAY_SHORT[dayIdx], taskCount: tasksByDay[dayIdx].length });
+      return;
+    }
     d.impossible.forEach((t) => {
-      const key = `${t.id ?? t.name}-${dayIdx}`;
-      if (seen.has(key)) return;
-      seen.add(key);
-      impossible.push({
-        ...t,
-        dayLabel: DAY_SHORT[dayIdx],
-        dayIndex: dayIdx,
-        largestGapThatDay: d.largestGap,
-      });
+      impossible.push({ ...t, dayLabel: DAY_SHORT[dayIdx], dayIndex: dayIdx, largestGapThatDay: d.largestGap });
     });
+    const key = [d.minNeed - d.usable, d.maxNeed - d.usable];
+    if (!worst || key[0] > worst.key[0] || (key[0] === worst.key[0] && key[1] > worst.key[1])) worst = { key, d, dayIdx };
   });
+  const minNeed = worst ? worst.d.minNeed : 0;
+  const maxNeed = worst ? worst.d.maxNeed : 0;
+  const usableMin = worst ? worst.d.usable : 0;
 
   const freeTotal = dayDiags.reduce((s, d) => s + d.free, 0);
 
@@ -71,6 +86,8 @@ export function computeWeekFitDiagnostics({ gapsByDay, tasks, keepBuffer }) {
     minNeed,
     maxNeed,
     impossible,
+    emptyDays,
+    worstDayLabel: worst ? DAY_SHORT[worst.dayIdx] : null,
     tightestDayIndex,
     tightestDayLabel,
     tightestUsable: tightestDayIndex !== null ? tightestUsable : null,
