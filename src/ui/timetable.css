@@ -1146,7 +1146,7 @@ input[type="number"].input { width: 7.5em; }
   .day-timeline-shell { margin: 0 -12px; padding: 0 12px; max-height: 460px; }
 
   .row { flex-wrap: wrap; }
-  .row-main { flex-basis: 11em; }
+  .row-main { flex-basis: 7em; }
   .priority-item { flex-wrap: nowrap; }
   .priority-item .row-main { flex-basis: 0; }
   .row-actions { margin-left: auto; }
