@@ -15,6 +15,8 @@ html[data-workshop-bg] {
   --on-fill: var(--surface);    /* A's --on-accent */
   --theme-accent: var(--accent);/* the backdrop's signature colour: small marks only */
   --focus: var(--theme-accent);
+  /* Edges that identify a control reach 3 : 1 (Design 6c ruling 1). Dividers and card edges stay --line. */
+  --ctl: color-mix(in srgb, var(--text) 45%, var(--border));
 
   /* A's dark week set (also the default) */
   --free: rgba(52, 211, 153, 0.11);
@@ -164,7 +166,7 @@ html[data-reduce-motion="1"] *::after { transition: none !important; }
 .plan-select {
   min-width: 0;
   max-width: 220px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--ctl);
   background: var(--surface);
   border-radius: var(--r-sm);
   padding: 5px 8px;
@@ -199,7 +201,7 @@ html[data-reduce-motion="1"] *::after { transition: none !important; }
   height: 34px;
   display: inline-grid;
   place-items: center;
-  border: 1px solid var(--line);
+  border: 1px solid var(--ctl);
   border-radius: var(--r-sm);
   background: var(--surface);
   color: var(--ink);
@@ -437,7 +439,7 @@ h2 {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--ctl);
   background: var(--surface);
   color: var(--ink);
   border-radius: var(--r-sm);
@@ -459,7 +461,7 @@ h2 {
 .btn:disabled { opacity: 0.45; }
 
 .check-btn { cursor: pointer; }
-.check-btn input { margin: 0; accent-color: var(--fill); }
+
 
 .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 
@@ -468,7 +470,7 @@ h2 {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--ctl);
   background: var(--surface);
   color: var(--ink);
   border-radius: 999px;
@@ -484,7 +486,7 @@ h2 {
   color: var(--on-fill);
 }
 .check-chip { cursor: pointer; padding-left: 9px; }
-.check-chip input { margin: 0; accent-color: var(--on-fill); }
+.check-chip:has(input:checked) input { border-color: var(--on-fill); background: linear-gradient(var(--on-fill), var(--on-fill)) center / 8px 8px no-repeat var(--fill); }
 
 /* a day with free time shows a small green dot */
 .chip.has-gaps::after {
@@ -500,13 +502,13 @@ h2 {
   flex: none;
   gap: 2px;
   padding: 2px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--ctl);
   border-radius: 999px;
 }
 .seg .chip { border-color: transparent; padding: 3px 14px; }
 
 .input {
-  border: 1px solid var(--line);
+  border: 1px solid var(--ctl);
   background: var(--surface);
   color: var(--ink);
   border-radius: var(--r-sm);
@@ -527,7 +529,7 @@ input[type="number"].input { width: 7.5em; }
   height: 20px;
   margin: 0;
   border-radius: 999px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--ctl);
   background: radial-gradient(circle at 9px 50%, var(--muted) 6px, transparent 6.5px) var(--line-2);
   cursor: pointer;
 }
@@ -544,7 +546,22 @@ input[type="number"].input { width: 7.5em; }
   cursor: pointer;
 }
 .card .switch-row { margin-top: 12px; }
-.check-row input[type="checkbox"]:not(.switch) { margin: 0; accent-color: var(--fill); }
+input[type="checkbox"]:not(.switch) {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1.5px solid var(--ctl);
+  border-radius: 3px;
+  background: var(--surface);
+  cursor: pointer;
+}
+input[type="checkbox"]:not(.switch):checked {
+  border-color: var(--fill);
+  background: linear-gradient(var(--fill), var(--fill)) center / 8px 8px no-repeat var(--surface);
+}
 
 /* ===== Rule-separated rows (gaps, tasks, priority, not placed) ===== */
 .rows { display: grid; }
@@ -586,7 +603,7 @@ input[type="number"].input { width: 7.5em; }
   height: 30px;
   display: grid;
   place-items: center;
-  border: 1px solid var(--line);
+  border: 1px solid var(--ctl);
   border-radius: var(--r-sm);
   background: var(--surface);
   color: var(--ink);
@@ -733,7 +750,7 @@ input[type="number"].input { width: 7.5em; }
   display: grid;
   place-items: center;
   padding: 0;
-  border: 1px solid var(--line);
+  border: 1px solid var(--ctl);
   border-radius: 4px;
   background: var(--surface);
   color: var(--ink);
@@ -855,17 +872,58 @@ input[type="number"].input { width: 7.5em; }
   font-weight: 600;
   overflow-wrap: anywhere;
 }
-.blk b.one { -webkit-line-clamp: 1; font-size: 0.77rem; }
+.blk b.one { -webkit-line-clamp: 1; font-size: 10.5px; line-height: 12px; }
 .blk small {
   display: block;
   font-size: 0.73rem;
   font-variant-numeric: tabular-nums;
 }
-.blk.thin {
+.blk.thin,
+.blk.tiny {
   display: flex;
   align-items: center;
   padding-top: 0;
   padding-bottom: 0;
+}
+.blk.task,
+.blk.free { cursor: pointer; }
+.blk:focus-visible { outline-offset: 1px; z-index: 2; }
+
+/* Block sheet: name, day and time of a tapped block (Design 6c ruling 3) */
+.week-card { position: relative; }
+.block-sheet {
+  position: absolute;
+  z-index: 20;
+  width: 260px;
+  padding: 10px 12px 12px;
+  background: var(--surface);
+  border: 1px solid var(--ctl);
+  border-radius: var(--r);
+  font-size: 0.93rem;
+}
+.sheet-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.sheet-head b { flex: 1; overflow-wrap: anywhere; }
+.sheet-close {
+  flex: none;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  padding: 0 2px;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+.sheet-close:hover { color: var(--ink); }
+.block-sheet p { margin-top: 2px; font-variant-numeric: tabular-nums; }
+.sheet-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+
+.list-title {
+  margin: 4px 0 2px;
+  font-size: 0.93rem;
+  font-weight: 650;
 }
 
 .empty-day {
@@ -1171,6 +1229,15 @@ input[type="number"].input { width: 7.5em; }
   .calendar-grid .week-columns { grid-template-columns: minmax(0, 1fr); }
   .calendar-grid .dh:not(.is-picked),
   .calendar-grid .week-col:not(.is-picked) { display: none; }
+
+  .block-sheet {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    width: auto;
+    z-index: 40;
+  }
 
   .fit-issue { flex-wrap: wrap; }
   .fit-issue p { flex-basis: 100%; }

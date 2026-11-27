@@ -240,7 +240,7 @@
       </section>
 
       <div class="panel-foot">
-        <button type="button" class="btn primary" id="continueStep23" hidden>Continue to Plan →</button>
+        <button type="button" class="btn" id="continueStep23" hidden>Continue to Plan →</button>
       </div>
     </section>
 
@@ -275,7 +275,6 @@
 
         <div class="plan-main">
           <div class="fit-wrap">
-            <div class="fit info" id="fitBanner">Add free time and a task to start planning.</div>
             <div class="fit-issues" id="fitIssues" aria-live="polite"></div>
           </div>
           <section class="card week-card">
@@ -300,6 +299,15 @@
             <div class="calendar-shell" id="calendarShell">
               <div class="calendar-scroll-hint" id="calendarScrollHint" hidden aria-hidden="true">More days — scroll sideways</div>
               <div class="calendar-grid" id="calendarGrid"></div>
+            </div>
+            <div class="block-sheet" id="blockSheet" role="dialog" aria-labelledby="blockSheetTitle" hidden>
+              <div class="sheet-head">
+                <b id="blockSheetTitle"></b>
+                <button type="button" class="sheet-close" id="blockSheetClose" aria-label="Close">✕</button>
+              </div>
+              <p class="muted" id="blockSheetWhen"></p>
+              <p class="muted" id="blockSheetNote" hidden></p>
+              <div class="sheet-actions" id="blockSheetActions" hidden></div>
             </div>
             <div class="preview-summary" id="previewSummary"></div>
             <div class="unscheduled-list" id="unscheduledList"></div>
