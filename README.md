@@ -65,6 +65,7 @@ Top-level folders under `src/` are named after what the app *does*, not the tech
 | `src/tasks/` | Task due-date and repeat-weekday rules. |
 | `src/week-plan/` | Turning gaps + tasks into a weekly preview: placement, plan-week dates, fit diagnostics/issues. |
 | `src/export/` | Turning a week preview into `.ics` or plain text. |
+| `src/surprise/` | The activity pool, "Add ideas" (random or similar, from a built-in offline catalogue), named days and weeks, and the per-day surprise the app places into free time left after tasks. |
 | `src/app-state.js` | Load/save/migrate the whole app state (profiles, backgrounds, font scale) to `localStorage`. |
 | `src/shared/` | Small pure primitives used by several features (time formatting, constants, aggregates). |
 | `src/platform/` | Thin browser-API wrappers (clock, HTML escaping, share links, linked backup file) with no scheduling logic. |

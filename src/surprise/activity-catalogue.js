@@ -1,0 +1,92 @@
+/**
+ * Built-in ideas for "Add ideas". Offline, no network. Each: id, name, tags, min/max minutes.
+ * Tags: outdoors, move, making, art, music, writing, reading, learning, cooking, social, calm, tidy, games, explore.
+ */
+const RAW = [
+  ["Walk a street you've never walked", ["outdoors", "explore", "move"], 20, 45],
+  ["Photograph five things that are the same colour", ["outdoors", "art", "explore"], 20, 40],
+  ["Go for a run or a fast walk", ["outdoors", "move"], 20, 45],
+  ["Sit in a park without your phone", ["outdoors", "calm"], 15, 30],
+  ["Find a bench and sketch what you see", ["outdoors", "art"], 20, 45],
+  ["Cycle somewhere new", ["outdoors", "move", "explore"], 30, 60],
+  ["Watch the sunset from somewhere high", ["outdoors", "calm"], 15, 30],
+  ["Collect leaves or stones and arrange them", ["outdoors", "art", "making"], 15, 30],
+  ["Visit a shop you always walk past", ["explore", "outdoors"], 15, 40],
+  ["Take a bus to the last stop and back", ["explore", "outdoors"], 45, 90],
+  ["Do 20 minutes of stretching", ["move", "calm"], 15, 25],
+  ["Learn one dance move from a video", ["move", "music", "learning"], 15, 30],
+  ["Try a bodyweight workout", ["move"], 20, 40],
+  ["Juggle: learn three-ball juggling", ["move", "learning"], 15, 30],
+  ["Build something from cardboard", ["making"], 30, 60],
+  ["Fix one broken thing at home", ["making", "tidy"], 20, 60],
+  ["Fold an origami animal", ["making", "art"], 15, 30],
+  ["Make a paper plane and improve it three times", ["making", "games"], 15, 30],
+  ["Sew on a button or patch something", ["making", "learning"], 15, 30],
+  ["Make a small website about one thing you like", ["making", "learning", "writing"], 45, 90],
+  ["Build a tiny game in Scratch", ["making", "learning", "games"], 45, 90],
+  ["Draw your room from memory", ["art"], 20, 40],
+  ["Draw the same object three ways", ["art"], 20, 40],
+  ["Paint or colour something with no plan", ["art", "calm"], 20, 45],
+  ["Make a collage from old magazines", ["art", "making"], 30, 60],
+  ["Design a poster for an imaginary event", ["art", "making"], 30, 60],
+  ["Write a comic strip with four panels", ["art", "writing"], 30, 60],
+  ["Learn three chords on an instrument", ["music", "learning"], 20, 45],
+  ["Make a beat in a free music app", ["music", "making"], 30, 60],
+  ["Make a playlist for a specific mood and name it", ["music"], 15, 30],
+  ["Listen to a whole album with no skipping", ["music", "calm"], 35, 60],
+  ["Hum a melody and record it", ["music", "making"], 10, 20],
+  ["Write a one-page story", ["writing"], 30, 60],
+  ["Write a letter to someone and send it", ["writing", "social"], 20, 40],
+  ["Write down ten questions you've never looked up", ["writing", "learning"], 10, 20],
+  ["Write a short poem about today", ["writing", "calm"], 15, 30],
+  ["Keep a journal page about this week", ["writing", "calm"], 15, 30],
+  ["Write a review of the last thing you watched", ["writing"], 20, 40],
+  ["Read one chapter of a book", ["reading", "calm"], 20, 45],
+  ["Read a long article on something you know nothing about", ["reading", "learning"], 20, 40],
+  ["Go to a library and pick a random shelf", ["reading", "explore"], 30, 60],
+  ["Reread a book you loved as a child", ["reading", "calm"], 30, 60],
+  ["Learn ten words in a new language", ["learning"], 15, 30],
+  ["Watch a lecture on a topic you'd never choose", ["learning"], 30, 60],
+  ["Learn to tie three knots", ["learning", "making"], 15, 30],
+  ["Learn the names of five stars or constellations", ["learning", "outdoors"], 20, 40],
+  ["Learn a card trick", ["learning", "games", "social"], 20, 40],
+  ["Map where something you use every day comes from", ["learning", "writing"], 30, 60],
+  ["Cook something you've never cooked", ["cooking", "making"], 30, 75],
+  ["Bake bread or biscuits", ["cooking", "making"], 45, 90],
+  ["Make a drink or smoothie with a new mix", ["cooking"], 10, 20],
+  ["Cook a meal for someone else", ["cooking", "social"], 45, 90],
+  ["Invent a sandwich", ["cooking", "games"], 10, 20],
+  ["Call someone you haven't talked to in months", ["social"], 15, 40],
+  ["Play a board game with someone", ["social", "games"], 30, 90],
+  ["Teach someone something you know", ["social", "learning"], 20, 45],
+  ["Ask a family member about their childhood", ["social", "writing"], 20, 45],
+  ["Invite a friend for a walk", ["social", "outdoors", "move"], 30, 60],
+  ["Do a puzzle", ["games", "calm"], 20, 60],
+  ["Solve a chess puzzle or play one game", ["games", "learning"], 15, 40],
+  ["Invent the rules of a new game", ["games", "making"], 20, 45],
+  ["Do a crossword or logic puzzle on paper", ["games", "calm"], 15, 30],
+  ["Breathe slowly for ten minutes", ["calm"], 10, 15],
+  ["Lie down and listen to the room", ["calm"], 10, 20],
+  ["Have a bath or long shower with no phone", ["calm"], 20, 40],
+  ["Make tea and drink it doing nothing else", ["calm", "cooking"], 10, 20],
+  ["Clear one drawer", ["tidy"], 15, 30],
+  ["Rearrange your desk", ["tidy", "making"], 20, 40],
+  ["Give away three things you don't use", ["tidy", "social"], 20, 40],
+  ["Sort your photos and keep the best ten", ["tidy", "art"], 20, 45],
+  ["Plant a seed or repot a plant", ["outdoors", "making", "calm"], 15, 30],
+  ["Explore a part of a map you've never looked at", ["explore", "learning"], 15, 30],
+  ["Visit a free museum or gallery", ["explore", "art", "learning"], 60, 120],
+];
+
+function slug(s) {
+  return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48);
+}
+
+export const ACTIVITY_CATALOGUE = Object.freeze(
+  RAW.map(([name, tags, min, max]) => Object.freeze({ id: `c-${slug(name)}`, name, tags: Object.freeze([...tags]), min, max })),
+);
+
+/** Every tag used in the catalogue, sorted: the choices offered when tagging a pool item or naming a theme. */
+export const ACTIVITY_TAGS = Object.freeze(
+  [...new Set(ACTIVITY_CATALOGUE.flatMap((a) => a.tags))].sort(),
+);

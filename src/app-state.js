@@ -1,6 +1,9 @@
 import { LEGACY_STORAGE_KEY, STORAGE_KEY } from "./shared/constants.js";
 import { normalizePlanWeekMondayISO, mondayISOFOrCurrentWeek } from "./week-plan/plan-week.js";
 import { normalizeTaskDeadline, normalizeRepeatWeekdays } from "./tasks/task-deadlines.js";
+import { normalizePool } from "./surprise/activity-pool.js";
+import { normalizeThemes } from "./surprise/themes.js";
+import { normalizeSurpriseRecord } from "./surprise/surprise.js";
 
 const APP_VERSION = 3;
 
@@ -38,6 +41,10 @@ function defaultProfile() {
     activeStep: 1,
     generationStyle: "balanced",
     keepBuffer: true,
+    activityPool: [],
+    surpriseOn: false,
+    surprisesByDay: {},
+    themes: { days: {}, weeks: {} },
   };
 }
 
@@ -104,6 +111,11 @@ function sanitizeProfile(p) {
     activeStep: Number(p?.activeStep) || 1,
     generationStyle: p?.generationStyle || "balanced",
     keepBuffer: p?.keepBuffer !== false,
+    // Boredom features (added 2026-11). Older saves have none of these and get the defaults.
+    activityPool: normalizePool(p?.activityPool),
+    surpriseOn: p?.surpriseOn === true,
+    surprisesByDay: normalizeSurpriseRecord(p?.surprisesByDay),
+    themes: normalizeThemes(p?.themes),
   };
 }
 
@@ -173,6 +185,8 @@ export function addProfile(app, name) {
     name: name || `Schedule ${app.profiles.length + 1}`,
     gapsByDay: base.gapsByDay.map((day) => day.map((g) => ({ ...g, id: g.id }))),
     tasks: base.tasks.map((t) => ({ ...t, id: t.id })),
+    activityPool: base.activityPool.map((a) => ({ ...a, tags: [...a.tags] })),
+    surprisesByDay: {}, // a new timetable draws its own surprises
   });
   app.profiles.push(prof);
   app.activeProfileId = prof.id;
