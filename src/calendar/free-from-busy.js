@@ -105,6 +105,13 @@ export function freeGapsForDay(busy, dayISO, { window = DEFAULT_WINDOW, minGap =
  * @param {{ window?: {start:number,end:number}, minGap?: number, allDayBlocks?: boolean }} [opts]
  */
 export function weekGapsFromEvents(googleEvents, planMondayISO, opts = {}) {
-  const busy = googleEvents.map(normalizeGoogleEvent).filter(Boolean);
+  return weekGapsFromBusy(googleEvents.map(normalizeGoogleEvent).filter(Boolean), planMondayISO, opts);
+}
+
+/**
+ * Same, from busy intervals already resolved, such as the Free/Busy API's (google-api.js busyTimes()).
+ * Free/Busy already leaves out "free" and declined events.
+ */
+export function weekGapsFromBusy(busy, planMondayISO, opts = {}) {
   return Array.from({ length: 7 }, (_, dayIdx) => freeGapsForDay(busy, planDayISOForWeekdayIndex(planMondayISO, dayIdx), opts));
 }
