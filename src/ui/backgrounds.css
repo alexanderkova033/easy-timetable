@@ -1,18 +1,26 @@
 /*
- * Backgrounds for Easy Timetable, copied from Easy Writing
- * (easywritingstory/web/src/app, commit 82ac96d):
- *   - the shared backdrop layer from index.css (html::before grain, html::after,
- *     body::before / body::after, the :root defaults they read, the motion-off,
- *     reduced-motion and touch rules, and the studio-light keyframes);
- *   - themes/dark.css, nebula.css, glasshouse.css, velvet.css, linen.css,
- *     apricotfog.css and inkwell.css, unchanged apart from a fixed comment.
- * Left out: Easy Writing's own "studio" backdrop and the AI "custom" one.
+ * Backgrounds for Easy Timetable, copied from Easy Poems
+ * (Easy-poems/web/src/app, commit 8fdaa086), which has Easy Writing's 7 plus 14 of its own:
+ *   - the shared backdrop layer from index.css: html::before grain, html::after,
+ *     body::before / body::after, the :root defaults they read, the default
+ *     ("Studio") backdrop and palette, the keyframes the themes use, the animation
+ *     quantising, and the motion-off, reduced-motion and touch rules;
+ *   - all 21 files in themes/ (dark, nebula, glasshouse, velvet, linen, apricotfog,
+ *     inkwell, paper, night, forest, dawn, ocean, aurora, parchment, dusk, winter,
+ *     autumn, spring, summer, rain, park), unchanged apart from comments: 40 em dashes
+ *     that were mis-encoded in the source ("â€”") are written as "—".
+ * Left out: the AI "custom" backdrop, and Easy Poems' own presets (backdrop power,
+ * calm mode, time of day, near-text dim, writing focus, panel and backdrop adjusters).
  *
  * Changes from the source, all in this first section:
- *   - Easy Writing switches --after-blend to multiply under prefers-color-scheme:
- *     light. Here the backdrop, not the device, decides the scheme, so the light
- *     values are keyed to the 3 light themes instead.
- *   - Easy Writing's own power / calm / time-of-day / near-text presets are not copied.
+ *   - Easy Poems paints Studio when no data-workshop-bg is set. Here Studio is
+ *     data-workshop-bg="default", so its palette sits on that selector. Like the
+ *     source it follows the device: dark palette, light under prefers-color-scheme: light.
+ *   - Easy Poems sets --after-blend: multiply and the soft studio light under
+ *     prefers-color-scheme: light. Here the backdrop decides the scheme, so those go
+ *     on the light themes (and on Studio in light mode).
+ *   - Themes load as one stylesheet, not one file each on demand, so every backdrop
+ *     works offline once the app has been opened.
  * The page palette that sits on top of these layers is in timetable.css.
  */
 
@@ -20,18 +28,76 @@
   --grain-opacity: 0.032;
   --after-blend: screen;
   --after-opacity: 0.3;
-  --after-animation: studio-light 48s ease-in-out infinite alternate;
-  --after-corner: rgba(0, 0, 0, 0.09);
+  --after-animation: studio-light 180s ease-in-out infinite alternate;
   --after-zenith-top: var(--shine-top);
   --after-zenith-mid: var(--shine-mid);
 }
 
+/* ===== Studio ("default"): Easy Poems' base palette, dark ===== */
+html[data-workshop-bg="default"] {
+  color-scheme: dark;
+  --bg: #090f08;
+  --surface: #182619;
+  --surface-2: #213021;
+  --surface-elevated: color-mix(in srgb, var(--surface) 86%, var(--bg));
+  --border: #283a28;
+  --text: #dde5de;
+  --muted: #98ae9a;
+  --accent: #68aa6e;
+  --accent-soft: color-mix(in srgb, var(--accent) 22%, transparent);
+  --selection-bg: color-mix(in srgb, var(--accent) 32%, var(--surface));
+  --selection-fg: var(--text);
+  --danger: #f08088;
+  --net-line: rgba(200, 230, 215, 0.032);
+  --ambient-a: rgba(55, 145, 125, 0.034);
+  --ambient-b: rgba(40, 95, 78, 0.028);
+  --ambient-c: rgba(75, 135, 120, 0.025);
+  --ambient-d: rgba(100, 165, 145, 0.021);
+  --shine-top: rgba(170, 220, 200, 0.028);
+  --shine-mid: rgba(90, 150, 130, 0.018);
+}
+
+/* Studio on a light device: Easy Poems' light palette */
+@media (prefers-color-scheme: light) {
+  html[data-workshop-bg="default"] {
+    color-scheme: light;
+    --bg: #f2f4f0;
+    --surface: #ffffff;
+    --surface-2: #e3e7de;
+    --surface-elevated: color-mix(in srgb, var(--surface) 92%, #fff);
+    --border: #d8ddd9;
+    --text: #20291f;
+    --muted: #5a6b60;
+    --accent: #3e6b47;
+    --selection-bg: color-mix(in srgb, var(--accent) 16%, #dce6de);
+    --selection-fg: var(--text);
+    --danger: #b42318;
+    --net-line: rgba(45, 75, 58, 0.038);
+    --ambient-a: rgba(70, 155, 125, 0.04);
+    --ambient-b: rgba(55, 110, 90, 0.032);
+    --ambient-c: rgba(95, 165, 135, 0.028);
+    --ambient-d: rgba(120, 190, 155, 0.024);
+    --shine-top: rgba(255, 255, 255, 0.28);
+    --shine-mid: rgba(100, 170, 135, 0.026);
+    --after-blend: multiply;
+    --after-opacity: 0.16;
+    --after-animation: studio-light-soft 108s ease-in-out infinite alternate;
+  }
+}
+
+/* The light themes get Easy Poems' light-mode backdrop values */
 html[data-workshop-bg="linen"],
 html[data-workshop-bg="apricotfog"],
-html[data-workshop-bg="inkwell"] {
+html[data-workshop-bg="inkwell"],
+html[data-workshop-bg="paper"],
+html[data-workshop-bg="dawn"],
+html[data-workshop-bg="parchment"],
+html[data-workshop-bg="park"],
+html[data-workshop-bg="spring"],
+html[data-workshop-bg="summer"],
+html[data-workshop-bg="winter"] {
   --after-blend: multiply;
-  --after-animation: studio-light-soft 48s ease-in-out infinite alternate;
-  --after-corner: rgba(0, 0, 0, 0.05);
+  --after-animation: studio-light-soft 108s ease-in-out infinite alternate;
 }
 
 /* Static film-grain texture — depth without motion */
@@ -84,11 +150,11 @@ body::after {
   z-index: -1;
 }
 
+/* Animated mesh layer — transform is compositor-friendly */
 body::before {
   will-change: transform;
   transform: scale(1.04);
   transition: opacity 0.45s ease;
-  filter: saturate(0.82) brightness(0.96);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -106,23 +172,97 @@ body::before {
   }
 }
 
-/* Theme-matched zenith glow + subtle corner vignette */
+/* Zenith glow — opacity-only animation is already compositable. */
 body::after {
   will-change: opacity;
   transform: translateZ(0);
+}
+
+/* Default backdrop (Studio) — soft sage ambient washes, no themed decoration.
+   Every theme replaces this layer's images, sizes, positions and animation. */
+body::before {
+  background-image:
+    radial-gradient(ellipse 120% 100% at 14% 28%, var(--ambient-a), transparent 72%),
+    radial-gradient(ellipse 100% 90% at 88% 22%, var(--ambient-b), transparent 70%),
+    radial-gradient(ellipse 130% 110% at 50% 92%, var(--ambient-c), transparent 76%),
+    radial-gradient(ellipse 95% 85% at 72% 62%, var(--ambient-d), transparent 68%);
+  background-size: 160% 160%, 155% 155%, 170% 170%, 150% 150%;
+  background-position: 0% 0%, 100% 0%, 50% 100%, 75% 55%;
+  animation: ambient-drift 360s ease-in-out infinite alternate;
+}
+
+/* Theme-matched zenith glow */
+body::after {
   background:
-    radial-gradient(ellipse 60% 55% at 0% 0%, var(--after-corner), transparent 65%),
-    radial-gradient(ellipse 60% 55% at 100% 0%, var(--after-corner), transparent 65%),
-    radial-gradient(ellipse 60% 55% at 0% 100%, var(--after-corner), transparent 65%),
-    radial-gradient(ellipse 60% 55% at 100% 100%, var(--after-corner), transparent 65%),
-    radial-gradient(95% 55% at 50% -12%, var(--after-zenith-top), var(--after-zenith-mid) 38%, transparent 68%),
-    radial-gradient(80% 70% at 100% 100%, color-mix(in srgb, var(--ambient-b) 40%, transparent), transparent 55%);
+    radial-gradient(95% 55% at 50% -12%, var(--after-zenith-top), var(--after-zenith-mid) 38%, transparent 68%);
   animation: var(--after-animation);
   mix-blend-mode: var(--after-blend);
   opacity: var(--after-opacity);
 }
 
-/* Manual motion-off toggle (data-backdrop-motion="off", set by Calm motion or the OS setting) */
+/* Keyframes the themes share (drift and pulse animate transform or opacity only) */
+@keyframes ambient-drift {
+  0%   { transform: scale(1.04) translate(-1.5%, -0.8%); }
+  50%  { transform: scale(1.04) translate(1.2%,   0.7%); }
+  100% { transform: scale(1.04) translate(0.3%,   0.2%); }
+}
+
+@keyframes ember-drift {
+  0%, 100% { transform: scale(1.04) translate(-1.5%, -0.9%); }
+  50%       { transform: scale(1.04) translate( 1.5%,  0.9%); }
+}
+
+@keyframes ocean-drift {
+  0%, 100% { transform: scale(1.04) translate(-2%,  -1%); }
+  50%       { transform: scale(1.04) translate( 2%,   1%); }
+}
+
+@keyframes aurora-pulse {
+  0%   { transform: scale(1.04) translate(-1.8%, -0.8%); }
+  25%  { transform: scale(1.04) translate( 1.6%,  0.4%); }
+  50%  { transform: scale(1.04) translate(-0.4%,  1.0%); }
+  75%  { transform: scale(1.04) translate( 1.2%, -0.5%); }
+  100% { transform: scale(1.04) translate(-1.8%, -0.8%); }
+}
+
+@keyframes aurora-shimmer {
+  0%   { opacity: 0.28; }
+  20%  { opacity: 0.38; }
+  40%  { opacity: 0.30; }
+  60%  { opacity: 0.44; }
+  80%  { opacity: 0.35; }
+  100% { opacity: 0.28; }
+}
+
+@keyframes studio-light {
+  0% { opacity: 0.32; }
+  100% { opacity: 0.42; }
+}
+
+@keyframes studio-light-soft {
+  0% { opacity: 0.18; }
+  100% { opacity: 0.26; }
+}
+
+@keyframes candle-breathe {
+  0%   { opacity: 0.36; }
+  30%  { opacity: 0.44; }
+  60%  { opacity: 0.38; }
+  80%  { opacity: 0.42; }
+  100% { opacity: 0.36; }
+}
+
+/* Quantise the slow drift: the full-viewport layers repaint only when the value
+   moves (Easy Poems measured 23 → 57 fps). !important because each theme sets its
+   animation with the shorthand. */
+html::before,
+html::after,
+body::before,
+body::after {
+  animation-timing-function: steps(120, end) !important;
+}
+
+/* Motion off (data-backdrop-motion="off": Calm motion or the OS setting) */
 html[data-backdrop-motion="off"] body::before,
 html[data-backdrop-motion="off"] body::after {
   animation: none !important;
@@ -134,14 +274,11 @@ html[data-backdrop-motion="off"] body::after {
   }
 }
 
-@keyframes studio-light {
-  0% { opacity: 0.32; }
-  100% { opacity: 0.42; }
-}
-
-@keyframes studio-light-soft {
-  0% { opacity: 0.18; }
-  100% { opacity: 0.26; }
+/* Phones: the grain overlay costs a full-screen blend per paint and can't be seen there. */
+@media (hover: none) and (pointer: coarse) and (max-width: 899px) {
+  html::before {
+    content: none;
+  }
 }
 
 /* ===== themes/dark.css ===== */
@@ -195,7 +332,7 @@ html[data-workshop-bg="dark"]::after {
   background-repeat: no-repeat;
   mix-blend-mode: screen;
   opacity: var(--after-opacity);
-  animation: dark-ambient-drift 153s ease-in-out infinite;
+  animation: dark-ambient-drift 229.5s ease-in-out infinite;
 }
 
 @keyframes dark-ambient-drift {
@@ -758,3 +895,1445 @@ html[data-backdrop-motion="off"][data-workshop-bg="inkwell"]::after {
   html[data-workshop-bg="inkwell"] body::before,
   html[data-workshop-bg="inkwell"]::after { animation: none; }
 }
+
+/* ===== themes/paper.css ===== */
+
+html[data-workshop-bg="paper"] {
+  color-scheme: light;
+  --bg: #f8f1e6;
+  --surface: #ffffff;
+  --surface-2: #f4ede0;
+  --surface-elevated: #ffffff;
+  --border: #ddceb8;
+  --text: #202721;
+  --muted: #5c6a5d;
+  --accent: #35603f;
+  --accent-soft: color-mix(in srgb, var(--accent) 20%, transparent);
+  --selection-bg: color-mix(in srgb, var(--accent) 18%, #d8e0d7);
+  --selection-fg: var(--text);
+  --danger: #9f241c;
+  --net-line: rgba(70, 60, 45, 0.048);
+  --ambient-a: rgba(175, 130, 85, 0.065);
+  --ambient-b: rgba(110, 140, 105, 0.048);
+  --ambient-c: rgba(210, 175, 125, 0.055);
+  --ambient-d: rgba(130, 115, 85, 0.042);
+  --shine-top: rgba(255, 255, 255, 0.4);
+  --shine-mid: rgba(195, 170, 125, 0.048);
+  --after-blend: multiply;
+  --after-opacity: 0.28;
+  --after-animation: studio-light-soft 390.15s ease-in-out infinite alternate;
+  --shadow-1: 0 3px 14px color-mix(in srgb, #000 4%, transparent);
+  --shadow-2: 0 4px 18px color-mix(in srgb, #000 6%, transparent);
+  --shadow-3: 0 14px 46px color-mix(in srgb, #000 16%, transparent);
+}
+html[data-workshop-bg="paper"] body::before {
+  animation: ambient-drift 408s ease-in-out infinite alternate;
+  background-image:
+    radial-gradient(ellipse 120% 100% at 14% 28%, var(--ambient-a), transparent 72%),
+    radial-gradient(ellipse 100% 90% at 88% 22%, var(--ambient-b), transparent 70%),
+    radial-gradient(ellipse 130% 110% at 50% 92%, var(--ambient-c), transparent 76%),
+    radial-gradient(ellipse 95% 85% at 72% 62%, var(--ambient-d), transparent 68%),
+    /* Aged corner foxing (deeper, asymmetric) */
+    radial-gradient(ellipse 38% 28% at 86% 12%, color-mix(in srgb, #6a4a28 14%, transparent), transparent 70%),
+    radial-gradient(ellipse 32% 24% at 6% 92%, color-mix(in srgb, #5a3c20 11%, transparent), transparent 68%),
+    radial-gradient(ellipse 26% 20% at 96% 88%, color-mix(in srgb, #6a4a28 8%, transparent), transparent 65%),
+    /* Warm candle pool — gives the page a lit feel */
+    radial-gradient(ellipse 38% 48% at 22% 38%, color-mix(in srgb, #e8b060 12%, transparent), transparent 60%),
+    /* Ruled lines */
+    repeating-linear-gradient(0deg, transparent, transparent 26px, color-mix(in srgb, var(--net-line) 55%, transparent) 26px, color-mix(in srgb, var(--net-line) 55%, transparent) 27px),
+    /* Left margin red rule */
+    repeating-linear-gradient(90deg, transparent, transparent 3.75rem, color-mix(in srgb, #b03020 7%, transparent) 3.75rem, color-mix(in srgb, #b03020 7%, transparent) 3.78rem),
+    /* Hero: ink-bottle + quill silhouette upper-left */
+    var(--hero-img, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='280' viewBox='0 0 260 280'%3E%3Cellipse cx='62' cy='208' rx='32' ry='8' fill='%231a0e06' fill-opacity='0.05'/%3E%3Cpath fill='%231f1208' fill-opacity='0.14' d='M40 162 Q40 154 48 152 L78 152 Q86 154 86 162 L86 200 Q86 210 78 212 L48 212 Q40 210 40 200 Z'/%3E%3Crect x='48' y='148' width='30' height='8' rx='2' fill='%231f1208' fill-opacity='0.18'/%3E%3Cpath fill='%2330200a' fill-opacity='0.14' d='M58 156 Q57 145 63 132'/%3E%3Cpath fill='none' stroke='%23241408' stroke-opacity='0.18' stroke-width='1.5' stroke-linecap='round' d='M70 152 Q92 96 156 38 Q176 22 192 12'/%3E%3Cpath fill='%23241408' fill-opacity='0.16' d='M186 14 Q198 10 206 6 Q204 18 200 26 Q190 26 184 22 Z'/%3E%3Cpath fill='none' stroke='%23241408' stroke-opacity='0.08' stroke-width='0.5' d='M86 130 Q90 122 96 116M104 110 Q108 102 114 96M124 86 Q128 78 134 72M144 60 Q148 52 154 46'/%3E%3Cellipse cx='70' cy='240' rx='14' ry='6' fill='%23241408' fill-opacity='0.07'/%3E%3Ccircle cx='70' cy='240' r='3' fill='%23120804' fill-opacity='0.18'/%3E%3C/svg%3E"));
+  background-size:
+    160% 160%, 155% 155%, 170% 170%, 150% 150%,
+    100% 100%, 100% 100%, 100% 100%,
+    100% 100%,
+    100% 27px,
+    100% 100%,
+    260px 280px;
+  background-position:
+    0% 0%, 100% 0%, 50% 100%, 72% 55%,
+    0 0, 0 0, 0 0,
+    0 0,
+    0 0,
+    0 0,
+    4% 8%;
+}
+
+/* Paper: warm candle flicker on ink pool */
+html[data-workshop-bg="paper"]::after {
+  background-image:
+    radial-gradient(ellipse 30% 35% at 22% 38%, color-mix(in srgb, #f0c478 8%, transparent), transparent 70%),
+    radial-gradient(ellipse 14% 12% at 22% 38%, color-mix(in srgb, #ffd890 10%, transparent), transparent 70%);
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  mix-blend-mode: multiply;
+  opacity: 1;
+  animation: candle-breathe 22.95s ease-in-out infinite;
+}
+
+/* Focus mode: drop the placed ink-bottle + quill hero */
+html[data-writing-focus-v2][data-workshop-bg="paper"] {
+  --hero-img: none;
+}
+
+/* ===== themes/night.css ===== */
+
+html[data-workshop-bg="night"] {
+  color-scheme: dark;
+  --bg: #04060c;
+  --surface: #0b0f1a;
+  --surface-2: #101728;
+  --surface-elevated: color-mix(in srgb, var(--surface) 88%, var(--bg));
+  --border: #22304a;
+  --text: #e4eef9;
+  --muted: #7f90ad;
+  --accent: #84b9ff;
+  --accent-soft: color-mix(in srgb, var(--accent) 22%, transparent);
+  --selection-bg: color-mix(in srgb, var(--accent) 26%, var(--surface));
+  --selection-fg: var(--text);
+  --danger: #f09098;
+  --net-line: rgba(150, 190, 240, 0.038);
+  --ambient-a: rgba(40, 90, 160, 0.085);
+  --ambient-b: rgba(30, 55, 110, 0.070);
+  --ambient-c: rgba(70, 120, 200, 0.060);
+  --ambient-d: rgba(18, 28, 70, 0.055);
+  --shine-top: rgba(210, 235, 255, 0.05);
+  --shine-mid: rgba(90, 140, 200, 0.038);
+  --after-opacity: 0.44;
+  --shadow-1: 0 3px 14px color-mix(in srgb, #000 45%, transparent);
+  --shadow-2: 0 4px 18px color-mix(in srgb, #000 52%, transparent);
+  --shadow-3: 0 10px 38px color-mix(in srgb, #000 52%, transparent);
+}
+html[data-workshop-bg="night"] body::before {
+  animation: ambient-drift 382.5s ease-in-out infinite alternate;
+  background-image:
+    radial-gradient(ellipse 140% 90% at 50% 0%, color-mix(in srgb, #0b1a3a 85%, transparent), transparent 60%),
+    radial-gradient(ellipse 120% 75% at 18% 28%, var(--ambient-a), transparent 70%),
+    radial-gradient(ellipse 110% 70% at 84% 18%, var(--ambient-b), transparent 72%),
+    radial-gradient(ellipse 140% 90% at 50% 96%, var(--ambient-c), transparent 74%),
+    radial-gradient(ellipse 110% 70% at 72% 62%, var(--ambient-d), transparent 70%),
+    /* Crisp moonlight cone (kept subtle) */
+    linear-gradient(108deg, transparent 40%, color-mix(in srgb, var(--accent) 6%, transparent) 52%, transparent 66%),
+    /* Crescent moon silhouette + halo */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260' viewBox='0 0 260 260'%3E%3Cdefs%3E%3CradialGradient id='h' cx='50%25' cy='50%25' r='60%25'%3E%3Cstop offset='0%25' stop-color='%23eaf6ff' stop-opacity='0.22'/%3E%3Cstop offset='60%25' stop-color='%23b8dcff' stop-opacity='0.08'/%3E%3Cstop offset='100%25' stop-color='%23000000' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='182' cy='74' r='62' fill='url(%23h)'/%3E%3Cpath fill='%23eef7ff' fill-opacity='0.55' d='M194 36c-18 9-30 28-30 50s12 41 30 50c-30 2-56-23-56-50s26-52 56-50z'/%3E%3C/svg%3E"),
+    /* Sparse starfield */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='220'%3E%3Ccircle cx='22' cy='26' r='0.9' fill='%23ffffff' fill-opacity='0.42'/%3E%3Ccircle cx='68' cy='18' r='0.7' fill='%23d8ecff' fill-opacity='0.30'/%3E%3Ccircle cx='118' cy='34' r='0.85' fill='%23ffffff' fill-opacity='0.28'/%3E%3Ccircle cx='168' cy='22' r='0.7' fill='%23c8e4ff' fill-opacity='0.24'/%3E%3Ccircle cx='248' cy='42' r='0.9' fill='%23ffffff' fill-opacity='0.20'/%3E%3Ccircle cx='282' cy='78' r='0.7' fill='%23e8f4ff' fill-opacity='0.18'/%3E%3Ccircle cx='40' cy='96' r='0.6' fill='%23ffffff' fill-opacity='0.16'/%3E%3Ccircle cx='210' cy='108' r='0.7' fill='%23d8ecff' fill-opacity='0.14'/%3E%3C/svg%3E"),
+    /* Dark garden horizon (grounded night) */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='140' viewBox='0 0 320 140'%3E%3Cpath fill='%23020712' fill-opacity='0.72' d='M0 140V96L12 86 18 96 28 78 36 96 48 72 58 94 70 80 82 96 96 70 108 92 122 76 134 94 152 68 164 92 180 78 194 96 210 74 224 94 240 80 254 96 270 76 284 94 300 82 312 96 320 88V140z'/%3E%3C/svg%3E");
+  background-size:
+    150% 150%,
+    160% 160%,
+    155% 155%,
+    170% 170%,
+    150% 150%,
+    140% 70%,
+    260px 260px,
+    320px 220px,
+    320px 140px;
+  background-position:
+    50% 0%,
+    0% 0%,
+    100% 0%,
+    50% 100%,
+    72% 55%,
+    0 0,
+    50% 0%,
+    50% 0%,
+    50% 100%;
+}
+
+/* Night garden: crescent moon upper-right */
+html[data-workshop-bg="night"]::after {
+  background-image:
+    /* Crescent moon — thin sickle, soft glow halo */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Ccircle cx='108' cy='52' r='22' fill='%23d0eed8' fill-opacity='0.08'/%3E%3Ccircle cx='118' cy='46' r='18' fill='%230c1210' fill-opacity='0.72'/%3E%3Ccircle cx='108' cy='52' r='26' fill='none' stroke='%23b8e8cc' stroke-opacity='0.05' stroke-width='0.8'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+  background-position: 88% 6%;
+  background-repeat: no-repeat;
+  opacity: 0.9;
+}
+
+/* ===== themes/forest.css ===== */
+
+html[data-workshop-bg="forest"] {
+  color-scheme: dark;
+  --bg: #030906;
+  --surface: #07120d;
+  --surface-2: #0a1812;
+  --surface-elevated: color-mix(in srgb, var(--surface) 86%, var(--bg));
+  --border: #1c4a33;
+  --text: #ddf5ea;
+  --muted: #6ea888;
+  --accent: #4eb586;
+  --accent-soft: color-mix(in srgb, var(--accent) 20%, transparent);
+  --selection-bg: color-mix(in srgb, var(--accent) 26%, var(--surface));
+  --selection-fg: var(--text);
+  --danger: #ff9aa1;
+  --net-line: rgba(130, 225, 175, 0.030);
+  --ambient-a: rgba(42, 168, 108, 0.060);
+  --ambient-b: rgba(28, 98, 75, 0.050);
+  --ambient-c: rgba(64, 148, 118, 0.042);
+  --ambient-d: rgba(85, 170, 135, 0.034);
+  --shine-top: rgba(105, 235, 170, 0.055);
+  --shine-mid: rgba(52, 150, 108, 0.042);
+  --after-opacity: 0.48;
+  --shadow-1: 0 3px 14px color-mix(in srgb, #000 40%, transparent);
+  --shadow-2: 0 4px 18px color-mix(in srgb, #000 48%, transparent);
+  --shadow-3: 0 10px 38px color-mix(in srgb, #000 48%, transparent);
+}
+html[data-workshop-bg="forest"] body::before {
+  animation: ambient-drift 306s ease-in-out infinite alternate;
+  background-image:
+    radial-gradient(ellipse 120% 100% at 14% 28%, var(--ambient-a), transparent 72%),
+    radial-gradient(ellipse 100% 90% at 88% 22%, var(--ambient-b), transparent 70%),
+    radial-gradient(ellipse 130% 110% at 50% 92%, var(--ambient-c), transparent 76%),
+    radial-gradient(ellipse 95% 85% at 72% 62%, var(--ambient-d), transparent 68%),
+    /* Mossy forest floor */
+    radial-gradient(ellipse 130% 55% at 50% 100%, color-mix(in srgb, #2a6a40 22%, transparent), transparent 60%),
+    /* Bright canopy break — single strong light beam center */
+    radial-gradient(ellipse 35% 80% at 50% 0%, color-mix(in srgb, #c8f0a0 14%, transparent), transparent 58%),
+    radial-gradient(ellipse 18% 60% at 50% 4%, color-mix(in srgb, #e8ffc0 18%, transparent), transparent 55%),
+    /* Soft secondary shaft */
+    radial-gradient(ellipse 22% 80% at 78% 6%, color-mix(in srgb, #a8e070 10%, transparent), transparent 60%),
+    /* Dappled diagonal shafts */
+    repeating-linear-gradient(122deg, transparent, transparent 36px, color-mix(in srgb, #b8e890 4%, transparent) 36px, color-mix(in srgb, #b8e890 4%, transparent) 38px),
+    repeating-linear-gradient(108deg, transparent, transparent 58px, color-mix(in srgb, var(--accent) 2.2%, transparent) 58px, color-mix(in srgb, var(--accent) 2.2%, transparent) 60px),
+    /* Deep top vignette — canopy ceiling */
+    radial-gradient(ellipse 100% 35% at 50% 0%, color-mix(in srgb, #03100a 65%, transparent), transparent 62%),
+    /* Tree canopy silhouette at top — denser */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='180' viewBox='0 0 480 180'%3E%3Cpath fill='%23061a10' fill-opacity='0.62' d='M0 0 Q18 32 0 62L0 0zM480 0 Q462 32 480 62L480 0z'/%3E%3Cpath fill='%2308221a' fill-opacity='0.55' d='M0 0 Q60 40 38 75 Q22 96 0 88L0 0zM480 0 Q420 40 442 75 Q458 96 480 88L480 0z'/%3E%3Cpath fill='%230a2820' fill-opacity='0.40' d='M0 0V52 Q22 30 48 48 Q72 64 96 44 Q120 22 146 46 Q172 70 198 42 Q222 18 248 44 Q274 70 300 40 Q326 14 352 44 Q378 72 406 42 Q432 16 460 44 Q474 58 480 50V0Z'/%3E%3C/svg%3E"),
+    /* Hero: large fern frond mid-left */
+    var(--hero-img, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='340' viewBox='0 0 260 340'%3E%3Cpath fill='none' stroke='%23306a40' stroke-opacity='0.28' stroke-width='2' stroke-linecap='round' d='M30 320 Q40 240 70 175 Q105 100 175 35'/%3E%3Cg stroke='%23306a40' stroke-opacity='0.20' stroke-width='1.1' fill='none' stroke-linecap='round'%3E%3Cpath d='M65 250 Q40 245 22 258'/%3E%3Cpath d='M58 220 Q32 215 14 226'/%3E%3Cpath d='M70 200 Q98 195 116 184'/%3E%3Cpath d='M82 165 Q110 158 126 144'/%3E%3Cpath d='M62 175 Q38 170 22 178'/%3E%3Cpath d='M98 130 Q126 122 142 110'/%3E%3Cpath d='M78 138 Q54 134 38 142'/%3E%3Cpath d='M118 96 Q146 88 162 78'/%3E%3Cpath d='M96 102 Q72 100 56 106'/%3E%3Cpath d='M140 64 Q166 58 182 50'/%3E%3Cpath d='M116 68 Q92 68 78 74'/%3E%3C/g%3E%3C/svg%3E")),
+    /* Distant mist-veiled treeline */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='200' viewBox='0 0 480 200'%3E%3Cpath fill='%23184a32' fill-opacity='0.22' d='M0 200V128 L14 110 24 130 38 96 52 124 68 108 82 130 96 100 110 122 128 105 144 124 162 95 178 116 196 102 214 122 232 100 250 118 270 104 286 120 304 100 322 118 340 102 358 122 376 100 392 120 410 104 428 118 446 102 462 120 480 108V200Z'/%3E%3Cpath fill='%230c3624' fill-opacity='0.30' d='M0 200V152 L18 138 32 152 48 134 66 148 84 136 102 150 122 132 142 148 162 134 184 150 204 134 226 148 246 136 268 150 290 134 312 148 332 136 354 150 376 134 398 148 420 136 442 150 462 136 480 148V200Z'/%3E%3Cpath fill='none' stroke='%2350a07820' stroke-width='1' stroke-linecap='round' d='M0 168 Q120 158 240 162 T480 156'/%3E%3C/svg%3E");
+  background-size:
+    160% 160%, 155% 155%, 170% 170%, 150% 150%,
+    130% 50%,
+    80% 100%, 50% 100%, 70% 100%,
+    100% 100%, 100% 100%,
+    100% 35%,
+    480px 180px,
+    260px 340px,
+    480px 200px;
+  background-position:
+    0% 0%, 100% 0%, 50% 100%, 72% 55%,
+    50% 100%,
+    50% 0%, 50% 0%, 78% 0%,
+    0 0, 0 0,
+    50% 0%,
+    50% 0%,
+    4% 60%,
+    50% 92%;
+}
+
+/* Forest: drifting mist low among ferns */
+html[data-workshop-bg="forest"]::after {
+  background-image:
+    /* Low fog band */
+    radial-gradient(ellipse 120% 22% at 50% 78%, rgba(160, 220, 195, 0.13), transparent 100%),
+    radial-gradient(ellipse 80% 14% at 22% 88%, rgba(180, 230, 200, 0.10), transparent 100%);
+  background-size: 100% 100%, 100% 100%;
+  background-position: 0 0, 0 0;
+  background-repeat: no-repeat, no-repeat;
+  mix-blend-mode: screen;
+  opacity: 1;
+}
+
+/* Focus mode: drop the placed fern-frond hero */
+html[data-writing-focus-v2][data-workshop-bg="forest"] {
+  --hero-img: none;
+}
+
+/* ===== themes/dawn.css ===== */
+
+html[data-workshop-bg="dawn"] {
+  color-scheme: light;
+  --bg: #eddce4;
+  --surface: #f3e6ec;
+  --surface-2: #ecdce3;
+  --surface-elevated: #f9eef3;
+  --border: #cba9b6;
+  --text: #1f1619;
+  --muted: #6b4f59;
+  --accent: #7a3f5c;
+  --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
+  --selection-bg: color-mix(in srgb, var(--accent) 14%, #ebe0e6);
+  --selection-fg: var(--text);
+  --danger: #a32128;
+  --net-line: rgba(90, 50, 70, 0.04);
+  --ambient-a: rgba(200, 120, 155, 0.045);
+  --ambient-b: rgba(150, 110, 140, 0.036);
+  --ambient-c: rgba(220, 170, 185, 0.04);
+  --ambient-d: rgba(170, 120, 145, 0.032);
+  --shine-top: rgba(255, 245, 252, 0.28);
+  --shine-mid: rgba(210, 150, 175, 0.034);
+  --after-blend: multiply;
+  --after-opacity: 0.32;
+  --after-animation: studio-light-soft 455.17s ease-in-out infinite alternate;
+  --shadow-1: 0 3px 14px color-mix(in srgb, #000 4%, transparent);
+  --shadow-2: 0 4px 18px color-mix(in srgb, #000 6%, transparent);
+  --shadow-3: 0 14px 46px color-mix(in srgb, #000 14%, transparent);
+}
+html[data-workshop-bg="dawn"] body::before {
+  animation: ambient-drift 331.5s ease-in-out infinite alternate;
+  background-image:
+    radial-gradient(
+      ellipse 120% 100% at 14% 28%,
+      var(--ambient-a),
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 100% 90% at 88% 22%,
+      var(--ambient-b),
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 130% 110% at 50% 92%,
+      var(--ambient-c),
+      transparent 76%
+    ),
+    radial-gradient(
+      ellipse 95% 85% at 72% 62%,
+      var(--ambient-d),
+      transparent 68%
+    ),
+    radial-gradient(
+      ellipse 48% 22% at 82% 9%,
+      color-mix(in srgb, var(--accent) 11%, transparent),
+      transparent 62%
+    ),
+    radial-gradient(
+      ellipse 40% 20% at 10% 24%,
+      color-mix(in srgb, #fff 9%, transparent),
+      transparent 55%
+    ),
+    /* Soft sunbloom — replaces conic rays */
+    radial-gradient(
+      ellipse 65% 35% at 50% -8%,
+      color-mix(in srgb, var(--accent) 7%, transparent),
+      transparent 58%
+    ),
+    radial-gradient(
+      circle at 18% 12%,
+      color-mix(in srgb, #fff 14%, transparent),
+      transparent 42%
+    ),
+    /* Dawn sky gradient — deep lavender zenith fading to warm rose-gold horizon */
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, #6040b8 16%, transparent) 0%,
+      color-mix(in srgb, #b860a0 12%, transparent) 18%,
+      color-mix(in srgb, #e898c0 6%, transparent) 36%,
+      transparent 52%,
+      color-mix(in srgb, var(--accent) 8%, transparent) 70%,
+      color-mix(in srgb, #f88850 16%, transparent) 100%
+    ),
+    /* Light-scatter petal ellipses */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3Cellipse cx='40' cy='32' rx='6' ry='3.2' fill='%23b0608010' transform='rotate(-35 40 32)'/%3E%3Cellipse cx='92' cy='48' rx='5' ry='2.8' fill='%23a050780d' transform='rotate(22 92 48)'/%3E%3Cellipse cx='128' cy='88' rx='7' ry='3.5' fill='%23c0709010' transform='rotate(-15 128 88)'/%3E%3Cellipse cx='56' cy='108' rx='4.5' ry='2.5' fill='%239048680c' transform='rotate(48 56 108)'/%3E%3Ccircle cx='72' cy='64' r='0.9' fill='%23fff' fill-opacity='0.18'/%3E%3Ccircle cx='110' cy='124' r='0.7' fill='%23fff' fill-opacity='0.14'/%3E%3C/svg%3E");
+  background-size:
+    160% 160%,
+    155% 155%,
+    170% 170%,
+    150% 150%,
+    85% 34%,
+    70% 42%,
+    100% 100%,
+    90% 55%,
+    100% 100%,
+    185px 185px;
+  background-position:
+    0% 0%,
+    100% 0%,
+    50% 100%,
+    72% 55%,
+    86% 2%,
+    4% 8%,
+    center top,
+    12% 0%,
+    50% 100%,
+    28% 72%;
+}
+
+/* Dawn: rose-gold horizon band at ~72% */
+html[data-workshop-bg="dawn"]::after {
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, #5830b0 22%, transparent) 0%,
+    color-mix(in srgb, #c060a8 16%, transparent) 16%,
+    color-mix(in srgb, #e898c0 7%, transparent) 36%,
+    transparent 54%,
+    color-mix(in srgb, #f8a050 12%, transparent) 78%,
+    color-mix(in srgb, #f8c870 22%, transparent) 100%
+  );
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  opacity: 1;
+}
+
+/* ===== themes/ocean.css ===== */
+
+/* ---- Open ocean: teal-blue depths ---- */
+html[data-workshop-bg="ocean"] {
+  color-scheme: dark;
+  --bg: #020c14;
+  --surface: #071520;
+  --surface-2: #0c1e2c;
+  --surface-elevated: color-mix(in srgb, var(--surface) 88%, var(--bg));
+  --border: #1a3a52;
+  --text: #daeefb;
+  --muted: #6a9ab8;
+  --accent: #4ab8d8;
+  --accent-soft: color-mix(in srgb, var(--accent) 22%, transparent);
+  --selection-bg: color-mix(in srgb, var(--accent) 28%, var(--surface));
+  --selection-fg: var(--text);
+  --danger: #ff9a9a;
+  --net-line: rgba(100, 190, 225, 0.042);
+  --ambient-a: rgba(30, 120, 180, 0.09);
+  --ambient-b: rgba(20, 80, 130, 0.07);
+  --ambient-c: rgba(50, 160, 200, 0.065);
+  --ambient-d: rgba(15, 60, 100, 0.052);
+  --shine-top: rgba(140, 220, 255, 0.06);
+  --shine-mid: rgba(60, 140, 190, 0.04);
+  --after-opacity: 0.42;
+  --shadow-1: 0 3px 14px color-mix(in srgb, #000 48%, transparent);
+  --shadow-2: 0 4px 18px color-mix(in srgb, #000 55%, transparent);
+  --shadow-3: 0 10px 38px color-mix(in srgb, #000 58%, transparent);
+}
+html[data-workshop-bg="ocean"] body::before {
+  animation: ocean-drift 204s ease-in-out infinite;
+  background-image:
+    radial-gradient(ellipse 140% 120% at 20% 30%, var(--ambient-a), transparent 72%),
+    radial-gradient(ellipse 120% 100% at 80% 15%, var(--ambient-b), transparent 70%),
+    radial-gradient(ellipse 150% 130% at 50% 90%, var(--ambient-c), transparent 76%),
+    radial-gradient(ellipse 110% 95% at 75% 65%, var(--ambient-d), transparent 68%),
+    /* Surface light from above */
+    radial-gradient(ellipse 80% 32% at 50% 0%, color-mix(in srgb, #a0e0ff 18%, transparent), transparent 58%),
+    radial-gradient(ellipse 45% 20% at 50% 0%, color-mix(in srgb, #c8f0ff 14%, transparent), transparent 60%),
+    /* Surface ripple band — where light meets water */
+    linear-gradient(180deg, color-mix(in srgb, #80d0f0 14%, transparent) 0%, transparent 14%),
+    /* Deep ocean abyss bottom */
+    radial-gradient(ellipse 130% 65% at 50% 100%, color-mix(in srgb, #000408 95%, transparent), transparent 60%),
+    /* Light beams piercing from surface (god rays) */
+    repeating-linear-gradient(174deg, transparent, transparent 28px, color-mix(in srgb, #80e0ff 5%, transparent) 28px, color-mix(in srgb, #80e0ff 5%, transparent) 32px, transparent 32px, transparent 78px),
+    /* Caustic shimmer */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='28'%3E%3Cpath fill='none' stroke='%2380d8f0' stroke-opacity='0.16' stroke-width='0.7' d='M0 14 Q20 4 40 14 Q60 24 80 14'/%3E%3Cpath fill='none' stroke='%2360c8e0' stroke-opacity='0.09' stroke-width='0.5' d='M0 22 Q20 14 40 22 Q60 30 80 22'/%3E%3C/svg%3E"),
+    /* Hero: whale silhouette mid-distance */
+    var(--hero-whale, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='240' viewBox='0 0 480 240'%3E%3Cpath fill='%23061824' fill-opacity='0.55' d='M60 130 Q80 110 130 108 Q190 104 260 110 Q330 116 388 122 Q420 126 432 134 Q420 136 410 134 L406 138 Q408 144 404 148 Q396 152 388 148 Q382 144 386 138 Q370 138 358 140 Q320 144 268 142 Q210 140 162 138 Q120 136 90 142 Q74 144 64 148 Q54 152 46 148 Q42 144 50 138 Q56 134 60 130 Z'/%3E%3Cellipse cx='106' cy='124' rx='1.6' ry='1.6' fill='%23000' fill-opacity='0.5'/%3E%3Cpath fill='%23061824' fill-opacity='0.50' d='M428 130 Q444 122 458 126 Q470 132 462 142 Q452 152 438 144 Q424 138 428 130 Z'/%3E%3Cpath fill='%2390d0e8' fill-opacity='0.20' d='M138 108 Q140 100 144 96 Q142 100 142 108 Q146 100 152 96 Q148 102 148 110'/%3E%3C/svg%3E")),
+    /* Bubble streams (low corners) */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='340'%3E%3Cg fill='none' stroke='%2370d8f0' stroke-opacity='0.30'%3E%3Ccircle cx='22' cy='320' r='2.6' stroke-width='0.7'/%3E%3Ccircle cx='30' cy='290' r='1.8' stroke-width='0.6'/%3E%3Ccircle cx='40' cy='258' r='1.2' stroke-width='0.5'/%3E%3Ccircle cx='34' cy='226' r='1.6' stroke-width='0.6'/%3E%3Ccircle cx='44' cy='190' r='1.0' stroke-width='0.45'/%3E%3Ccircle cx='38' cy='160' r='0.8' stroke-width='0.4'/%3E%3Ccircle cx='52' cy='128' r='1.2' stroke-width='0.45'/%3E%3Ccircle cx='46' cy='96' r='0.7' stroke-width='0.4'/%3E%3Ccircle cx='160' cy='318' r='2.0' stroke-width='0.6'/%3E%3Ccircle cx='168' cy='284' r='1.4' stroke-width='0.5'/%3E%3Ccircle cx='160' cy='248' r='1.0' stroke-width='0.45'/%3E%3Ccircle cx='172' cy='212' r='1.6' stroke-width='0.55'/%3E%3Ccircle cx='162' cy='176' r='0.9' stroke-width='0.4'/%3E%3Ccircle cx='174' cy='140' r='1.1' stroke-width='0.45'/%3E%3Ccircle cx='168' cy='104' r='0.7' stroke-width='0.4'/%3E%3C/g%3E%3C/svg%3E"),
+    /* Kelp swaying */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='320'%3E%3Cpath fill='none' stroke='%2328906830' stroke-width='1.8' d='M22 320 Q14 270 24 218 Q32 168 18 118 Q10 70 28 22'/%3E%3Cpath fill='none' stroke='%2320806022' stroke-width='1.4' d='M60 320 Q68 268 58 214 Q48 160 64 110 Q72 60 56 14'/%3E%3Cpath fill='none' stroke='%2330a07018' stroke-width='1.0' d='M88 320 Q80 280 92 240 Q98 200 86 158'/%3E%3Cg stroke='%2328906814' stroke-width='0.6' fill='none'%3E%3Cpath d='M22 268 Q34 258 22 250M22 200 Q36 188 20 178M22 138 Q36 124 20 116M60 268 Q46 256 62 248M60 196 Q74 184 58 174M60 132 Q74 118 58 110'/%3E%3C/g%3E%3C/svg%3E");
+  background-size:
+    160% 160%, 155% 155%, 170% 170%, 150% 150%,
+    80% 35%, 50% 22%,
+    100% 100%,
+    100% 100%,
+    100% 100%,
+    80px 28px,
+    480px 240px,
+    200px 340px,
+    100px 320px;
+  background-position:
+    0% 0%, 100% 0%, 50% 100%, 75% 58%,
+    50% 0%, 50% 0%,
+    0 0,
+    0 0,
+    0 0,
+    0 30%,
+    20% 44%,
+    50% 100%,
+    50% 100%;
+  background-repeat:
+    repeat, repeat, repeat, repeat,
+    repeat, repeat,
+    no-repeat,
+    repeat,
+    repeat,
+    repeat,
+    no-repeat,
+    repeat-x,
+    repeat-x;
+}
+
+/* Ocean: jellyfish school + caustic shimmer */
+html[data-workshop-bg="ocean"]::after {
+  background-image:
+    /* Hero jellyfish — large, bright, mid-right */
+    var(--hero-jelly, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='480' viewBox='0 0 320 480'%3E%3Cdefs%3E%3CradialGradient id='jgA' cx='50%25' cy='40%25' r='55%25'%3E%3Cstop offset='0%25' stop-color='%23e0f8ff' stop-opacity='0.95'/%3E%3Cstop offset='40%25' stop-color='%23a0e8ff' stop-opacity='0.65'/%3E%3Cstop offset='100%25' stop-color='%2360c8f0' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cg transform='translate(160 130)'%3E%3Cellipse cx='0' cy='0' rx='90' ry='40' fill='url(%23jgA)'/%3E%3Cpath fill='%23c0f0ff' fill-opacity='0.78' d='M-70 -8 Q-70 -56 0 -60 Q70 -56 70 -8 Q70 18 60 28 Q44 14 38 32 Q22 14 14 34 Q0 14 -6 36 Q-22 14 -28 32 Q-44 14 -54 28 Q-70 18 -70 -8 Z'/%3E%3Cpath fill='none' stroke='%23ffffff' stroke-opacity='0.55' stroke-width='1.2' d='M-70 -10 Q-70 -50 0 -54 Q70 -50 70 -10'/%3E%3Cellipse cx='0' cy='-22' rx='38' ry='10' fill='%23ffffff' fill-opacity='0.55'/%3E%3Cg fill='none' stroke='%23a0e0f8' stroke-opacity='0.78' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M-54 30 Q-50 90 -64 150 Q-72 200 -56 250 Q-44 290 -60 330'/%3E%3Cpath d='M-28 34 Q-22 96 -34 156 Q-44 206 -28 256 Q-14 296 -30 336'/%3E%3Cpath d='M-6 38 Q0 102 -10 162 Q-20 212 -4 262 Q10 302 -6 342'/%3E%3Cpath d='M14 36 Q20 98 8 158 Q-2 208 14 258 Q28 298 12 338'/%3E%3Cpath d='M38 34 Q44 96 32 156 Q22 206 38 256 Q52 296 36 336'/%3E%3Cpath d='M60 30 Q66 90 54 150 Q44 200 60 250 Q74 290 58 330'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")),
+    /* Second jellyfish (pink) upper-left */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='360' viewBox='0 0 240 360'%3E%3Cdefs%3E%3CradialGradient id='jpink' cx='50%25' cy='40%25' r='55%25'%3E%3Cstop offset='0%25' stop-color='%23fff0fa' stop-opacity='0.85'/%3E%3Cstop offset='40%25' stop-color='%23ffb8e8' stop-opacity='0.55'/%3E%3Cstop offset='100%25' stop-color='%23d068b8' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cg transform='translate(120 90)'%3E%3Cellipse cx='0' cy='0' rx='62' ry='28' fill='url(%23jpink)'/%3E%3Cpath fill='%23ffc0e8' fill-opacity='0.72' d='M-48 -6 Q-48 -40 0 -42 Q48 -40 48 -6 Q48 14 42 22 Q30 10 26 24 Q14 10 8 26 Q0 10 -6 26 Q-16 10 -22 24 Q-32 10 -42 22 Q-48 14 -48 -6 Z'/%3E%3Cellipse cx='0' cy='-16' rx='26' ry='7' fill='%23ffffff' fill-opacity='0.50'/%3E%3Cg fill='none' stroke='%23ffb8e0' stroke-opacity='0.78' stroke-width='1.3' stroke-linecap='round'%3E%3Cpath d='M-38 22 Q-36 70 -46 118 Q-52 158 -40 198 Q-28 230 -42 264'/%3E%3Cpath d='M-18 24 Q-14 76 -22 124 Q-30 162 -18 200 Q-6 232 -20 266'/%3E%3Cpath d='M4 26 Q8 78 0 126 Q-8 164 6 202 Q18 234 4 268'/%3E%3Cpath d='M24 24 Q28 76 20 124 Q12 162 26 200 Q38 232 24 266'/%3E%3Cpath d='M42 22 Q44 72 36 120 Q28 160 42 198 Q54 230 40 264'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E"),
+    /* Third small jellyfish (green) right edge */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='280' viewBox='0 0 180 280'%3E%3Cdefs%3E%3CradialGradient id='jgrn' cx='50%25' cy='40%25' r='55%25'%3E%3Cstop offset='0%25' stop-color='%23e8ffe0' stop-opacity='0.78'/%3E%3Cstop offset='40%25' stop-color='%2398f0c8' stop-opacity='0.50'/%3E%3Cstop offset='100%25' stop-color='%2350c890' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cg transform='translate(90 80)'%3E%3Cellipse cx='0' cy='0' rx='48' ry='22' fill='url(%23jgrn)'/%3E%3Cpath fill='%23b8f0d0' fill-opacity='0.68' d='M-38 -5 Q-38 -32 0 -34 Q38 -32 38 -5 Q38 12 32 18 Q22 8 18 22 Q10 8 4 22 Q-4 8 -10 22 Q-18 8 -24 18 Q-34 8 -38 -5 Z'/%3E%3Cellipse cx='0' cy='-12' rx='22' ry='6' fill='%23ffffff' fill-opacity='0.45'/%3E%3Cg fill='none' stroke='%2398e8c0' stroke-opacity='0.70' stroke-width='1.1' stroke-linecap='round'%3E%3Cpath d='M-30 18 Q-28 60 -36 102 Q-42 138 -32 172'/%3E%3Cpath d='M-12 20 Q-8 64 -16 108 Q-24 142 -12 174'/%3E%3Cpath d='M8 22 Q12 66 4 110 Q-4 144 10 176'/%3E%3Cpath d='M28 20 Q30 62 22 104 Q14 140 28 172'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E"),
+    /* Fourth jellyfish (purple) lower-left */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='210' height='320' viewBox='0 0 210 320'%3E%3Cdefs%3E%3CradialGradient id='jpur' cx='50%25' cy='40%25' r='55%25'%3E%3Cstop offset='0%25' stop-color='%23f0e0ff' stop-opacity='0.80'/%3E%3Cstop offset='40%25' stop-color='%23c8a8f0' stop-opacity='0.55'/%3E%3Cstop offset='100%25' stop-color='%237848c0' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cg transform='translate(105 88)'%3E%3Cellipse cx='0' cy='0' rx='56' ry='25' fill='url(%23jpur)'/%3E%3Cpath fill='%23d0b8f0' fill-opacity='0.70' d='M-44 -6 Q-44 -36 0 -38 Q44 -36 44 -6 Q44 12 38 20 Q28 10 24 22 Q12 10 6 24 Q0 10 -6 24 Q-18 10 -24 22 Q-30 10 -38 18 Q-44 12 -44 -6 Z'/%3E%3Cellipse cx='0' cy='-14' rx='24' ry='6' fill='%23ffffff' fill-opacity='0.50'/%3E%3Cg fill='none' stroke='%23c8a8f0' stroke-opacity='0.76' stroke-width='1.2' stroke-linecap='round'%3E%3Cpath d='M-34 20 Q-30 64 -40 108 Q-46 144 -34 178 Q-22 210 -36 240'/%3E%3Cpath d='M-14 22 Q-10 68 -18 112 Q-26 146 -14 180 Q-2 212 -16 242'/%3E%3Cpath d='M6 24 Q10 70 2 114 Q-6 148 8 182 Q20 214 4 244'/%3E%3Cpath d='M26 22 Q30 68 22 112 Q14 146 28 180 Q40 212 26 242'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E"),
+    /* Fifth small jellyfish (cyan) far left mid */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='250' viewBox='0 0 160 250'%3E%3Cdefs%3E%3CradialGradient id='jcyan' cx='50%25' cy='40%25' r='55%25'%3E%3Cstop offset='0%25' stop-color='%23d8f8ff' stop-opacity='0.72'/%3E%3Cstop offset='40%25' stop-color='%2390d8ee' stop-opacity='0.50'/%3E%3Cstop offset='100%25' stop-color='%2348a0c8' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cg transform='translate(80 75)'%3E%3Cellipse cx='0' cy='0' rx='42' ry='19' fill='url(%23jcyan)'/%3E%3Cpath fill='%23b0e0f0' fill-opacity='0.65' d='M-32 -4 Q-32 -28 0 -30 Q32 -28 32 -4 Q32 12 28 18 Q20 8 16 20 Q8 8 2 20 Q-4 8 -10 20 Q-18 8 -24 18 Q-32 12 -32 -4 Z'/%3E%3Cellipse cx='0' cy='-10' rx='18' ry='5' fill='%23ffffff' fill-opacity='0.45'/%3E%3Cg fill='none' stroke='%2390d8ee' stroke-opacity='0.68' stroke-width='1' stroke-linecap='round'%3E%3Cpath d='M-26 16 Q-24 52 -32 86 Q-38 116 -28 146'/%3E%3Cpath d='M-10 18 Q-6 56 -14 92 Q-20 120 -10 150'/%3E%3Cpath d='M8 18 Q12 56 4 90 Q-2 120 10 150'/%3E%3Cpath d='M24 16 Q26 52 18 86 Q12 116 24 146'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E"),
+    /* Sixth tiny jellyfish (orange) center-low */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='220' viewBox='0 0 140 220'%3E%3Cdefs%3E%3CradialGradient id='jorng' cx='50%25' cy='40%25' r='55%25'%3E%3Cstop offset='0%25' stop-color='%23ffe8d0' stop-opacity='0.75'/%3E%3Cstop offset='40%25' stop-color='%23ffba80' stop-opacity='0.50'/%3E%3Cstop offset='100%25' stop-color='%23d87038' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cg transform='translate(70 65)'%3E%3Cellipse cx='0' cy='0' rx='36' ry='17' fill='url(%23jorng)'/%3E%3Cpath fill='%23ffc8a0' fill-opacity='0.62' d='M-28 -4 Q-28 -24 0 -26 Q28 -24 28 -4 Q28 10 24 16 Q18 8 14 18 Q6 8 2 18 Q-2 8 -8 18 Q-16 8 -22 16 Q-28 10 -28 -4 Z'/%3E%3Cellipse cx='0' cy='-8' rx='16' ry='4' fill='%23ffffff' fill-opacity='0.42'/%3E%3Cg fill='none' stroke='%23ffba80' stroke-opacity='0.65' stroke-width='0.9' stroke-linecap='round'%3E%3Cpath d='M-22 14 Q-20 46 -28 76 Q-32 100 -24 128'/%3E%3Cpath d='M-8 16 Q-4 48 -10 80 Q-14 104 -6 130'/%3E%3Cpath d='M8 16 Q12 48 4 80 Q0 104 10 130'/%3E%3Cpath d='M22 14 Q22 46 14 76 Q10 100 20 128'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E"),
+    /* Caustic light shimmer at surface */
+    radial-gradient(ellipse 60% 18% at 50% 4%, rgba(140, 230, 255, 0.22), transparent 100%),
+    radial-gradient(ellipse 30% 10% at 30% 6%, rgba(180, 240, 255, 0.18), transparent 100%),
+    radial-gradient(ellipse 24% 8% at 70% 8%, rgba(160, 230, 255, 0.16), transparent 100%);
+  background-size: 320px 480px, 240px 360px, 180px 280px, 210px 320px, 160px 250px, 140px 220px, 100% 100%, 100% 100%, 100% 100%;
+  background-position: 78% 42%, 14% 22%, 96% 70%, 8% 78%, 2% 48%, 50% 88%, 0 0, 0 0, 0 0;
+  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+  mix-blend-mode: screen;
+  opacity: 1;
+  animation: ocean-caustic 35.7s ease-in-out infinite alternate;
+}
+
+@keyframes ocean-caustic {
+  0%   { opacity: 0.55; transform: translateY(0); }
+  50%  { opacity: 0.95; }
+  100% { opacity: 0.65; transform: translateY(2%); }
+}
+
+/* Focus mode: drop the placed whale + large hero jellyfish (smaller school stays) */
+html[data-writing-focus-v2][data-workshop-bg="ocean"] {
+  --hero-whale: none;
+  --hero-jelly: none;
+}
+
+/* ===== themes/aurora.css ===== */
+
+/* ---- Aurora: violet-green northern lights ---- */
+html[data-workshop-bg="aurora"] {
+  color-scheme: dark;
+  --bg: #050810;
+  --surface: #0c1020;
+  --surface-2: #12182e;
+  --surface-elevated: color-mix(in srgb, var(--surface) 88%, var(--bg));
+  --border: #2a2050;
+  --text: #e9e2fb;
+  --muted: #8878b8;
+  --accent: #a070e0;
+  --accent-soft: color-mix(in srgb, var(--accent) 22%, transparent);
+  --selection-bg: color-mix(in srgb, var(--accent) 26%, var(--surface));
+  --selection-fg: var(--text);
+  --danger: #ff9a9a;
+  --net-line: rgba(150, 120, 220, 0.038);
+  --ambient-a: rgba(80, 40, 180, 0.085);
+  --ambient-b: rgba(40, 160, 120, 0.065);
+  --ambient-c: rgba(120, 60, 200, 0.06);
+  --ambient-d: rgba(50, 180, 140, 0.05);
+  --shine-top: rgba(190, 160, 255, 0.06);
+  --shine-mid: rgba(90, 60, 160, 0.038);
+  --after-blend: screen;
+  --after-animation: aurora-shimmer 780.3s ease-in-out infinite;
+  --after-opacity: 0.28;
+  --shadow-1: 0 3px 14px color-mix(in srgb, #000 46%, transparent);
+  --shadow-2: 0 4px 18px color-mix(in srgb, #000 52%, transparent);
+  --shadow-3: 0 10px 38px color-mix(in srgb, #000 56%, transparent);
+}
+html[data-workshop-bg="aurora"] body::before {
+  animation: aurora-pulse 510s ease-in-out infinite;
+  background-image:
+    /* Merged ambient washes */
+    radial-gradient(ellipse 200% 130% at 5% 10%, color-mix(in srgb, var(--ambient-a) 80%, var(--ambient-c)), transparent 68%),
+    radial-gradient(ellipse 200% 130% at 95% 75%, color-mix(in srgb, var(--ambient-b) 80%, var(--ambient-d)), transparent 68%),
+    /* Aurora curtain bands — softened so curtains feel atmospheric, not vivid */
+    radial-gradient(ellipse 22% 95% at 16% 44%, color-mix(in srgb, #7030d8 18%, transparent), transparent 58%),
+    radial-gradient(ellipse 20% 100% at 48% 38%, color-mix(in srgb, #28b888 17%, transparent), transparent 58%),
+    radial-gradient(ellipse 18% 92% at 74% 42%, color-mix(in srgb, #18d8a8 16%, transparent), transparent 56%),
+    /* Cyan shimmer + violet accent */
+    radial-gradient(ellipse 16% 80% at 64% 32%, color-mix(in srgb, #00d8cc 13%, transparent), transparent 56%),
+    radial-gradient(ellipse 12% 70% at 88% 46%, color-mix(in srgb, #d038a8 10%, transparent), transparent 54%),
+    /* Horizon + sky base */
+    linear-gradient(180deg, color-mix(in srgb, #050310 40%, transparent) 0%, transparent 42%, color-mix(in srgb, #0e2238 60%, transparent) 100%),
+    /* Star field — reduced to 10 circles */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Ccircle cx='12' cy='18' r='0.6' fill='%23e0d8ff' fill-opacity='0.38'/%3E%3Ccircle cx='62' cy='22' r='0.7' fill='%23c8f0e0' fill-opacity='0.34'/%3E%3Ccircle cx='118' cy='28' r='0.65' fill='%23e8f0ff' fill-opacity='0.30'/%3E%3Ccircle cx='170' cy='20' r='0.7' fill='%23f0e8ff' fill-opacity='0.32'/%3E%3Ccircle cx='50' cy='38' r='0.42' fill='%23fff' fill-opacity='0.30'/%3E%3Ccircle cx='134' cy='56' r='0.68' fill='%23e8f0ff' fill-opacity='0.24'/%3E%3Ccircle cx='8' cy='74' r='0.5' fill='%23e0d8ff' fill-opacity='0.18'/%3E%3Ccircle cx='98' cy='72' r='0.55' fill='%23d8ecff' fill-opacity='0.16'/%3E%3Ccircle cx='160' cy='70' r='0.40' fill='%23fff' fill-opacity='0.15'/%3E%3Ccircle cx='182' cy='78' r='0.52' fill='%23c0ffe8' fill-opacity='0.14'/%3E%3C/svg%3E"),
+    /* Aurora curtain detail */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320' viewBox='0 0 320 320'%3E%3Cellipse cx='65' cy='155' rx='14' ry='120' fill='%238040e0' fill-opacity='0.055' transform='rotate(-5 65 155)'/%3E%3Cellipse cx='135' cy='145' rx='11' ry='110' fill='%2330c090' fill-opacity='0.05' transform='rotate(4 135 145)'/%3E%3Cellipse cx='205' cy='150' rx='13' ry='115' fill='%23a050d8' fill-opacity='0.048' transform='rotate(-3 205 150)'/%3E%3Cellipse cx='275' cy='148' rx='10' ry='105' fill='%2320d8b0' fill-opacity='0.042' transform='rotate(2 275 148)'/%3E%3Cpath fill='none' stroke='%23a070e0' stroke-opacity='0.1' stroke-width='0.6' d='M20 80 Q80 72 140 80 Q200 88 260 78 Q300 72 320 78'/%3E%3Cpath fill='none' stroke='%2350d0a0' stroke-opacity='0.08' stroke-width='0.5' d='M0 100 Q70 92 140 100 Q210 108 280 96 Q305 90 320 96'/%3E%3Cpath fill='none' stroke='%23b080f0' stroke-opacity='0.07' stroke-width='0.4' d='M10 118 Q80 110 150 118 Q220 126 290 112'/%3E%3C/svg%3E"),
+    /* Luminous white halos / circumferences scattered across the sky */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='280'%3E%3Ccircle cx='72' cy='90' r='38' fill='none' stroke='%23ffffff' stroke-opacity='0.04' stroke-width='0.9'/%3E%3Ccircle cx='72' cy='90' r='68' fill='none' stroke='%23ffffff' stroke-opacity='0.022' stroke-width='0.6'/%3E%3Ccircle cx='240' cy='62' r='28' fill='none' stroke='%23e8f4ff' stroke-opacity='0.05' stroke-width='0.8'/%3E%3Ccircle cx='240' cy='62' r='52' fill='none' stroke='%23e8f4ff' stroke-opacity='0.025' stroke-width='0.5'/%3E%3Ccircle cx='355' cy='110' r='20' fill='none' stroke='%23f0f8ff' stroke-opacity='0.06' stroke-width='0.7'/%3E%3Ccircle cx='355' cy='110' r='40' fill='none' stroke='%23f0f8ff' stroke-opacity='0.03' stroke-width='0.45'/%3E%3Ccircle cx='155' cy='38' r='16' fill='none' stroke='%23ffffff' stroke-opacity='0.07' stroke-width='0.8'/%3E%3Ccircle cx='155' cy='38' r='32' fill='none' stroke='%23ffffff' stroke-opacity='0.035' stroke-width='0.5'/%3E%3C/svg%3E");
+  /* 11 layers */
+  background-size:
+    200% 200%, 200% 200%,
+    100% 100%, 100% 100%, 100% 100%,
+    100% 100%, 100% 100%,
+    100% 100%,
+    200px 200px,
+    320px 320px,
+    400px 280px;
+  background-position:
+    0% 0%, 100% 100%,
+    0% 0%, 0% 0%, 0% 0%,
+    0% 0%, 0% 0%,
+    0 0,
+    6% 4%,
+    48% 30%,
+    12% 18%;
+}
+
+/* Per-theme body::after tuning now lives in CSS variables on each theme. */
+
+/* ===== themes/parchment.css ===== */
+
+/* ---- Old parchment: aged cream warm light, lit by candles ---- */
+html[data-workshop-bg="parchment"] {
+  color-scheme: light;
+  --bg: #f5eedc;
+  --surface: #fdfaf2;
+  --surface-2: #f8f2e4;
+  --surface-elevated: #ffffff;
+  --border: #d4c4a8;
+  --text: #241a0e;
+  --muted: #6b5840;
+  --accent: #7a5028;
+  --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
+  --selection-bg: color-mix(in srgb, var(--accent) 16%, #e8d8b8);
+  --selection-fg: var(--text);
+  --danger: #9a1c10;
+  --net-line: rgba(80, 55, 25, 0.055);
+  --ambient-a: rgba(180, 130, 70, 0.07);
+  --ambient-b: rgba(140, 100, 50, 0.055);
+  --ambient-c: rgba(200, 160, 90, 0.065);
+  --ambient-d: rgba(120, 90, 45, 0.045);
+  --shine-top: rgba(255, 250, 225, 0.5);
+  --shine-mid: rgba(200, 165, 100, 0.055);
+  --after-blend: multiply;
+  --after-opacity: 0.35;
+  --after-animation: studio-light-soft 422.55s ease-in-out infinite alternate;
+  --shadow-1: 0 3px 14px color-mix(in srgb, #000 5%, transparent);
+  --shadow-2: 0 4px 18px color-mix(in srgb, #000 8%, transparent);
+  --shadow-3: 0 14px 46px color-mix(in srgb, #000 18%, transparent);
+}
+
+html[data-workshop-bg="parchment"] body::before {
+  animation: ambient-drift 459s ease-in-out infinite alternate;
+  background-image:
+    radial-gradient(ellipse 130% 110% at 12% 22%, var(--ambient-a), transparent 72%),
+    radial-gradient(ellipse 110% 95% at 88% 18%, var(--ambient-b), transparent 70%),
+    radial-gradient(ellipse 140% 120% at 50% 88%, var(--ambient-c), transparent 74%),
+    radial-gradient(ellipse 100% 90% at 70% 58%, var(--ambient-d), transparent 68%),
+    /* Bright candlelight pool (mid-left, where main candle stands) */
+    radial-gradient(ellipse 40% 50% at 18% 70%, color-mix(in srgb, #ffb030 22%, transparent), transparent 58%),
+    radial-gradient(ellipse 18% 24% at 18% 70%, color-mix(in srgb, #ffd060 30%, transparent), transparent 60%),
+    /* Smaller candle pool upper-right */
+    radial-gradient(ellipse 22% 28% at 88% 22%, color-mix(in srgb, #f0a830 18%, transparent), transparent 58%),
+    /* Extra candle pool lower-mid-left */
+    radial-gradient(ellipse 18% 22% at 36% 84%, color-mix(in srgb, #ffb840 20%, transparent), transparent 58%),
+    radial-gradient(ellipse 8% 10% at 36% 84%, color-mix(in srgb, #ffd870 32%, transparent), transparent 60%),
+    /* Extra candle pool lower-right */
+    radial-gradient(ellipse 20% 24% at 68% 82%, color-mix(in srgb, #ffb030 19%, transparent), transparent 58%),
+    radial-gradient(ellipse 9% 11% at 68% 82%, color-mix(in srgb, #ffd060 30%, transparent), transparent 60%),
+    /* Extra candle pool mid-right */
+    radial-gradient(ellipse 16% 20% at 86% 56%, color-mix(in srgb, #ffae28 18%, transparent), transparent 58%),
+    radial-gradient(ellipse 7% 9% at 86% 56%, color-mix(in srgb, #ffd060 28%, transparent), transparent 60%),
+    /* Aged vignette corners (heavier) */
+    radial-gradient(ellipse 60% 60% at 0% 0%, color-mix(in srgb, #503018 14%, transparent), transparent 60%),
+    radial-gradient(ellipse 55% 55% at 100% 100%, color-mix(in srgb, #503018 14%, transparent), transparent 58%),
+    radial-gradient(ellipse 50% 50% at 100% 0%, color-mix(in srgb, #5a3818 11%, transparent), transparent 58%),
+    radial-gradient(ellipse 50% 50% at 0% 100%, color-mix(in srgb, #5a3818 11%, transparent), transparent 58%),
+    /* Laid paper fiber */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6'%3E%3Cline x1='0' y1='2' x2='6' y2='2' stroke='%237a502810' stroke-width='0.4'/%3E%3Cline x1='0' y1='5' x2='6' y2='5' stroke='%237a502807' stroke-width='0.3'/%3E%3C/svg%3E"),
+    /* Age spots */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Ccircle cx='54' cy='74' r='8' fill='%238b6030' fill-opacity='0.080'/%3E%3Ccircle cx='54' cy='74' r='5' fill='%237a5028' fill-opacity='0.060'/%3E%3Ccircle cx='232' cy='50' r='10' fill='%23906535' fill-opacity='0.075'/%3E%3Ccircle cx='232' cy='50' r='6' fill='%237a5028' fill-opacity='0.055'/%3E%3Ccircle cx='284' cy='204' r='7' fill='%23855830' fill-opacity='0.068'/%3E%3Ccircle cx='96' cy='252' r='9' fill='%238a6032' fill-opacity='0.068'/%3E%3Ccircle cx='182' cy='158' r='6' fill='%23906838' fill-opacity='0.060'/%3E%3Ccircle cx='38' cy='180' r='5' fill='%23855830' fill-opacity='0.052'/%3E%3Ccircle cx='258' cy='128' r='7' fill='%238a6032' fill-opacity='0.056'/%3E%3C/svg%3E");
+  background-size:
+    160% 160%, 155% 155%, 170% 170%, 150% 150%,
+    100% 100%, 100% 100%,
+    100% 100%,
+    100% 100%, 100% 100%,
+    100% 100%, 100% 100%,
+    100% 100%, 100% 100%,
+    100% 100%, 100% 100%, 100% 100%, 100% 100%,
+    6px 6px,
+    320px 320px;
+  background-position:
+    0% 0%, 100% 0%, 50% 100%, 70% 55%,
+    0 0, 0 0,
+    0 0,
+    0 0, 0 0,
+    0 0, 0 0,
+    0 0, 0 0,
+    0% 0%, 100% 100%, 100% 0%, 0% 100%,
+    0 0,
+    50% 46%;
+}
+
+/* Hero: tall lit candle + small candles, seal, quill, book, scrollwork, ribbon, key */
+html[data-workshop-bg="parchment"]::after {
+  background-image:
+    /* Hero candle taper — bright flame, melted wax, brass holder. Left side, full height visible. */
+    var(--hero-candle, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='460' viewBox='0 0 200 460'%3E%3Cdefs%3E%3CradialGradient id='glow' cx='50%25' cy='50%25' r='50%25'%3E%3Cstop offset='0%25' stop-color='%23ffe890' stop-opacity='0.55'/%3E%3Cstop offset='60%25' stop-color='%23ffae40' stop-opacity='0.22'/%3E%3Cstop offset='100%25' stop-color='%23ff8020' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='100' cy='130' r='90' fill='url(%23glow)'/%3E%3Cpath fill='%23ff8a28' d='M100 80 Q82 110 86 142 Q92 168 100 168 Q108 168 114 142 Q118 110 100 80 Z'/%3E%3Cpath fill='%23ffd040' d='M100 96 Q90 118 92 140 Q96 158 100 158 Q104 158 108 140 Q110 118 100 96 Z'/%3E%3Cpath fill='%23ffffff' d='M100 116 Q95 130 96 144 Q98 152 100 152 Q102 152 104 144 Q105 130 100 116 Z'/%3E%3Cline x1='100' y1='162' x2='100' y2='180' stroke='%23302010' stroke-width='2'/%3E%3Crect x='86' y='180' width='28' height='220' fill='%23f6e8c0' stroke='%23a88840' stroke-width='1.2'/%3E%3Cpath fill='%23f6e8c0' stroke='%23a88840' stroke-width='1' d='M86 180 Q80 230 88 280 L88 180 Z'/%3E%3Cpath fill='%23f6e8c0' stroke='%23a88840' stroke-width='1' d='M114 180 Q120 250 112 320 L112 180 Z'/%3E%3Crect x='86' y='180' width='10' height='220' fill='%23000' fill-opacity='0.10'/%3E%3Crect x='104' y='180' width='10' height='220' fill='%23000' fill-opacity='0.10'/%3E%3Cellipse cx='100' cy='400' rx='40' ry='6' fill='%23a87830'/%3E%3Cpath fill='%23a87830' d='M68 400 Q80 422 122 422 Q142 422 132 400 Z'/%3E%3Cellipse cx='100' cy='422' rx='32' ry='5' fill='%238a5e20'/%3E%3Cellipse cx='100' cy='432' rx='60' ry='6' fill='%23000' fill-opacity='0.18'/%3E%3C/svg%3E")),
+    /* Smaller candle upper-right */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='240' viewBox='0 0 140 240'%3E%3Cdefs%3E%3CradialGradient id='g2' cx='50%25' cy='50%25' r='50%25'%3E%3Cstop offset='0%25' stop-color='%23ffe890' stop-opacity='0.50'/%3E%3Cstop offset='60%25' stop-color='%23ffae40' stop-opacity='0.20'/%3E%3Cstop offset='100%25' stop-color='%23ff8020' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='70' cy='72' r='60' fill='url(%23g2)'/%3E%3Cpath fill='%23ff8a28' d='M70 38 Q58 60 62 84 Q66 100 70 100 Q74 100 78 84 Q82 60 70 38 Z'/%3E%3Cpath fill='%23ffd040' d='M70 50 Q63 66 65 82 Q68 94 70 94 Q72 94 75 82 Q77 66 70 50 Z'/%3E%3Cpath fill='%23ffffff' d='M70 64 Q67 74 68 84 Q70 90 70 90 Q70 90 72 84 Q73 74 70 64 Z'/%3E%3Cline x1='70' y1='94' x2='70' y2='108' stroke='%23302010' stroke-width='1.5'/%3E%3Crect x='60' y='108' width='20' height='110' fill='%23f6e8c0' stroke='%23a88840' stroke-width='1'/%3E%3Cpath fill='%23f6e8c0' stroke='%23a88840' stroke-width='0.8' d='M60 108 Q56 150 62 190 L62 108 Z'/%3E%3Crect x='60' y='108' width='6' height='110' fill='%23000' fill-opacity='0.10'/%3E%3Cellipse cx='70' cy='218' rx='28' ry='4' fill='%23a87830'/%3E%3Cpath fill='%23a87830' d='M48 218 Q58 234 92 234 Q104 234 96 218 Z'/%3E%3Cellipse cx='70' cy='240' rx='22' ry='3' fill='%238a5e20'/%3E%3C/svg%3E"),
+    /* Small candle lower-mid-left */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='180' viewBox='0 0 100 180'%3E%3Cdefs%3E%3CradialGradient id='gs1' cx='50%25' cy='50%25' r='50%25'%3E%3Cstop offset='0%25' stop-color='%23ffe890' stop-opacity='0.50'/%3E%3Cstop offset='60%25' stop-color='%23ffae40' stop-opacity='0.20'/%3E%3Cstop offset='100%25' stop-color='%23ff8020' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='50' cy='52' r='44' fill='url(%23gs1)'/%3E%3Cpath fill='%23ff8a28' d='M50 26 Q42 42 45 60 Q48 72 50 72 Q52 72 55 60 Q58 42 50 26 Z'/%3E%3Cpath fill='%23ffd040' d='M50 36 Q45 48 47 60 Q49 68 50 68 Q51 68 53 60 Q55 48 50 36 Z'/%3E%3Cpath fill='%23ffffff' d='M50 46 Q48 54 48 62 Q50 66 50 66 Q50 66 52 62 Q52 54 50 46 Z'/%3E%3Cline x1='50' y1='68' x2='50' y2='80' stroke='%23302010' stroke-width='1.2'/%3E%3Crect x='42' y='80' width='16' height='80' fill='%23f6e8c0' stroke='%23a88840' stroke-width='0.9'/%3E%3Crect x='42' y='80' width='5' height='80' fill='%23000' fill-opacity='0.10'/%3E%3Cellipse cx='50' cy='160' rx='22' ry='3' fill='%23a87830'/%3E%3Cpath fill='%23a87830' d='M32 160 Q40 174 68 174 Q76 174 68 160 Z'/%3E%3Cellipse cx='50' cy='178' rx='18' ry='2.5' fill='%238a5e20'/%3E%3C/svg%3E"),
+    /* Small candle lower-right */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='180' viewBox='0 0 100 180'%3E%3Cdefs%3E%3CradialGradient id='gs2' cx='50%25' cy='50%25' r='50%25'%3E%3Cstop offset='0%25' stop-color='%23ffe890' stop-opacity='0.50'/%3E%3Cstop offset='60%25' stop-color='%23ffae40' stop-opacity='0.20'/%3E%3Cstop offset='100%25' stop-color='%23ff8020' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='50' cy='52' r='44' fill='url(%23gs2)'/%3E%3Cpath fill='%23ff8a28' d='M50 26 Q42 42 45 60 Q48 72 50 72 Q52 72 55 60 Q58 42 50 26 Z'/%3E%3Cpath fill='%23ffd040' d='M50 36 Q45 48 47 60 Q49 68 50 68 Q51 68 53 60 Q55 48 50 36 Z'/%3E%3Cpath fill='%23ffffff' d='M50 46 Q48 54 48 62 Q50 66 50 66 Q50 66 52 62 Q52 54 50 46 Z'/%3E%3Cline x1='50' y1='68' x2='50' y2='80' stroke='%23302010' stroke-width='1.2'/%3E%3Crect x='42' y='80' width='16' height='80' fill='%23f6e8c0' stroke='%23a88840' stroke-width='0.9'/%3E%3Crect x='42' y='80' width='5' height='80' fill='%23000' fill-opacity='0.10'/%3E%3Cellipse cx='50' cy='160' rx='22' ry='3' fill='%23a87830'/%3E%3Cpath fill='%23a87830' d='M32 160 Q40 174 68 174 Q76 174 68 160 Z'/%3E%3Cellipse cx='50' cy='178' rx='18' ry='2.5' fill='%238a5e20'/%3E%3C/svg%3E"),
+    /* Small candle mid-right */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='180' viewBox='0 0 100 180'%3E%3Cdefs%3E%3CradialGradient id='gs3' cx='50%25' cy='50%25' r='50%25'%3E%3Cstop offset='0%25' stop-color='%23ffe890' stop-opacity='0.50'/%3E%3Cstop offset='60%25' stop-color='%23ffae40' stop-opacity='0.20'/%3E%3Cstop offset='100%25' stop-color='%23ff8020' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='50' cy='52' r='44' fill='url(%23gs3)'/%3E%3Cpath fill='%23ff8a28' d='M50 26 Q42 42 45 60 Q48 72 50 72 Q52 72 55 60 Q58 42 50 26 Z'/%3E%3Cpath fill='%23ffd040' d='M50 36 Q45 48 47 60 Q49 68 50 68 Q51 68 53 60 Q55 48 50 36 Z'/%3E%3Cpath fill='%23ffffff' d='M50 46 Q48 54 48 62 Q50 66 50 66 Q50 66 52 62 Q52 54 50 46 Z'/%3E%3Cline x1='50' y1='68' x2='50' y2='80' stroke='%23302010' stroke-width='1.2'/%3E%3Crect x='42' y='80' width='16' height='80' fill='%23f6e8c0' stroke='%23a88840' stroke-width='0.9'/%3E%3Crect x='42' y='80' width='5' height='80' fill='%23000' fill-opacity='0.10'/%3E%3Cellipse cx='50' cy='160' rx='22' ry='3' fill='%23a87830'/%3E%3Cpath fill='%23a87830' d='M32 160 Q40 174 68 174 Q76 174 68 160 Z'/%3E%3Cellipse cx='50' cy='178' rx='18' ry='2.5' fill='%238a5e20'/%3E%3C/svg%3E"),
+    /* Wax seal lower-right */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Ccircle cx='80' cy='80' r='42' fill='%23a02818' fill-opacity='0.80'/%3E%3Ccircle cx='80' cy='80' r='36' fill='%23c03020' fill-opacity='0.78'/%3E%3Ccircle cx='80' cy='80' r='36' fill='none' stroke='%23601810' stroke-opacity='0.55' stroke-width='1.5'/%3E%3Ccircle cx='80' cy='80' r='42' fill='none' stroke='%23601810' stroke-opacity='0.35' stroke-width='1'/%3E%3Cpath fill='%23ffd060' fill-opacity='0.55' d='M80 56 L86 72 L102 72 L88 82 L94 98 L80 88 L66 98 L72 82 L58 72 L74 72 Z'/%3E%3Cpath fill='none' stroke='%23601810' stroke-opacity='0.42' stroke-width='0.7' d='M80 56 L86 72 L102 72 L88 82 L94 98 L80 88 L66 98 L72 82 L58 72 L74 72 Z'/%3E%3C/svg%3E"),
+    /* Quill pen + ink bottle mid-bottom-left */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='280' viewBox='0 0 240 280'%3E%3Cellipse cx='60' cy='240' rx='32' ry='6' fill='%23241408' fill-opacity='0.10'/%3E%3Cpath fill='%23241408' fill-opacity='0.55' d='M40 188 Q40 178 50 176 L78 176 Q88 178 88 188 L88 230 Q88 240 78 242 L50 242 Q40 240 40 230 Z'/%3E%3Crect x='48' y='170' width='32' height='10' rx='2' fill='%23241408' fill-opacity='0.65'/%3E%3Cpath fill='none' stroke='%23241408' stroke-opacity='0.62' stroke-width='2.4' stroke-linecap='round' d='M76 176 Q120 100 188 22'/%3E%3Cpath fill='%23ddc890' fill-opacity='0.78' stroke='%23604838' stroke-opacity='0.55' stroke-width='0.8' d='M180 28 Q198 16 212 8 Q210 22 204 32 Q196 38 188 36 Q182 32 180 28 Z'/%3E%3Cpath fill='none' stroke='%23604838' stroke-opacity='0.45' stroke-width='0.5' d='M188 26 L204 14 M186 30 L200 20 M192 32 L206 22'/%3E%3C/svg%3E"),
+    /* Open book lower-mid */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='220' viewBox='0 0 320 220'%3E%3Cellipse cx='160' cy='196' rx='130' ry='10' fill='%23241408' fill-opacity='0.10'/%3E%3Cpath fill='%23f0e0b8' fill-opacity='0.78' stroke='%23604838' stroke-opacity='0.50' stroke-width='1.2' d='M30 70 Q90 50 158 60 L158 178 Q90 168 30 188 Z'/%3E%3Cpath fill='%23f0e0b8' fill-opacity='0.78' stroke='%23604838' stroke-opacity='0.50' stroke-width='1.2' d='M290 70 Q230 50 162 60 L162 178 Q230 168 290 188 Z'/%3E%3Cpath fill='none' stroke='%23604838' stroke-opacity='0.62' stroke-width='1.4' d='M160 60 L160 178'/%3E%3Cg stroke='%23241408' stroke-opacity='0.30' stroke-width='0.9' fill='none' stroke-linecap='round'%3E%3Cpath d='M48 84 Q72 78 100 84 Q124 88 148 80'/%3E%3Cpath d='M48 100 Q72 94 100 100 Q124 104 148 96'/%3E%3Cpath d='M48 116 Q72 110 100 116 Q124 120 148 112'/%3E%3Cpath d='M48 132 Q72 126 100 132 Q124 136 148 128'/%3E%3Cpath d='M48 148 Q72 142 100 148'/%3E%3Cpath d='M172 80 Q196 88 220 84 Q244 78 272 84'/%3E%3Cpath d='M172 96 Q196 104 220 100 Q244 94 272 100'/%3E%3Cpath d='M172 112 Q196 120 220 116 Q244 110 272 116'/%3E%3Cpath d='M172 128 Q196 136 220 132 Q244 126 272 132'/%3E%3Cpath d='M172 144 Q196 152 220 148'/%3E%3C/g%3E%3C/svg%3E"),
+    /* Decorative ornament corner — upper-left scrollwork */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200' viewBox='0 0 200 200'%3E%3Cg fill='none' stroke='%23604838' stroke-opacity='0.42' stroke-width='1.4' stroke-linecap='round'%3E%3Cpath d='M10 10 Q60 18 80 60 Q90 90 60 100 Q40 104 40 80 Q42 64 60 60 Q78 60 80 78'/%3E%3Cpath d='M10 10 Q22 56 50 80'/%3E%3Cpath d='M22 22 Q40 38 56 50'/%3E%3Ccircle cx='62' cy='82' r='2.5' fill='%23604838' fill-opacity='0.42'/%3E%3Cpath d='M14 14 Q70 22 100 50'/%3E%3C/g%3E%3C/svg%3E"),
+    /* Decorative ornament corner — upper-right scrollwork */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200' viewBox='0 0 200 200'%3E%3Cg fill='none' stroke='%23604838' stroke-opacity='0.40' stroke-width='1.4' stroke-linecap='round' transform='translate(200 0) scale(-1 1)'%3E%3Cpath d='M10 10 Q60 18 80 60 Q90 90 60 100 Q40 104 40 80 Q42 64 60 60 Q78 60 80 78'/%3E%3Cpath d='M10 10 Q22 56 50 80'/%3E%3Cpath d='M22 22 Q40 38 56 50'/%3E%3Ccircle cx='62' cy='82' r='2.5' fill='%23604838' fill-opacity='0.40'/%3E%3Cpath d='M14 14 Q70 22 100 50'/%3E%3C/g%3E%3C/svg%3E"),
+    /* Ribbon banner across center-top */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='80' viewBox='0 0 420 80'%3E%3Cpath fill='%23a02828' fill-opacity='0.50' stroke='%23601818' stroke-opacity='0.55' stroke-width='0.8' d='M40 36 L120 28 L300 28 L380 36 L300 50 L120 50 Z'/%3E%3Cpath fill='%238a2020' fill-opacity='0.62' d='M20 20 L40 36 L20 52 L36 36 Z M400 20 L380 36 L400 52 L384 36 Z'/%3E%3Cpath fill='none' stroke='%23ffd070' stroke-opacity='0.42' stroke-width='0.6' d='M120 32 L300 32 M120 46 L300 46'/%3E%3C/svg%3E"),
+    /* Skeleton key lower-left */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='80' viewBox='0 0 180 80'%3E%3Cg fill='none' stroke='%23604838' stroke-opacity='0.55' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='30' cy='40' r='14'/%3E%3Ccircle cx='30' cy='40' r='6'/%3E%3Cpath d='M44 40 L162 40 M138 40 L138 56 M118 40 L118 52 M150 40 L150 50'/%3E%3C/g%3E%3C/svg%3E"),
+    /* Strong candle glow halo on left */
+    radial-gradient(ellipse 38% 32% at 16% 38%, color-mix(in srgb, #ffd060 18%, transparent), transparent 58%);
+  background-size: 200px 460px, 140px 240px, 100px 180px, 100px 180px, 100px 180px, 160px 160px, 240px 280px, 320px 220px, 200px 200px, 200px 200px, 420px 80px, 180px 80px, 100% 100%;
+  background-position: 4% 16%, 92% 6%, 36% 84%, 68% 82%, 86% 56%, 90% 88%, 22% 90%, 70% 64%, 2% 2%, 98% 2%, 50% 6%, 6% 70%, 0 0;
+  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+  mix-blend-mode: normal;
+  opacity: 1;
+  animation: candle-breathe 17.85s ease-in-out infinite;
+}
+
+/* Focus mode: drop the placed tall hero candle (smaller candles + props stay) */
+html[data-writing-focus-v2][data-workshop-bg="parchment"] {
+  --hero-candle: none;
+}
+
+/* ===== themes/dusk.css ===== */
+
+/* ---- Amber dusk: twilight sky — indigo zenith fading to amber horizon ---- */
+/* ---- Amber dusk: the five minutes after sunset — violet zenith, amber horizon, warm silhouettes ---- */
+html[data-workshop-bg="dusk"] {
+  color-scheme: dark;
+  /* Twilight base — deep violet, not brown-black, so the amber horizon has something to pop against */
+  --bg: #140a18;
+  --surface: #1e1122;
+  --surface-2: #27162c;
+  --surface-elevated: color-mix(in srgb, var(--surface) 88%, var(--bg));
+  --border: #422848;
+  --text: #f8ece2;
+  --muted: #b391a0;
+  --accent: #ea8438;
+  --accent-soft: color-mix(in srgb, var(--accent) 22%, transparent);
+  --selection-bg: color-mix(in srgb, var(--accent) 28%, var(--surface));
+  --selection-fg: var(--text);
+  --danger: #ff9898;
+  --net-line: rgba(232, 130, 58, 0.035);
+  /* Warm amber wash from horizon, richer violet from zenith */
+  --ambient-a: rgba(220, 100, 30, 0.12);
+  --ambient-b: rgba(105, 42, 160, 0.11);
+  --ambient-c: rgba(240, 130, 40, 0.09);
+  --ambient-d: rgba(75, 32, 130, 0.08);
+  --shine-top: rgba(190, 125, 245, 0.09);
+  --shine-mid: rgba(225, 125, 38, 0.06);
+  --shadow-1: 0 3px 14px color-mix(in srgb, #000 55%, transparent);
+  --shadow-2: 0 4px 18px color-mix(in srgb, #000 60%, transparent);
+  --shadow-3: 0 10px 38px color-mix(in srgb, #000 68%, transparent);
+}
+html[data-workshop-bg="dusk"] body::before {
+  animation: ember-drift 331.5s ease-in-out infinite;
+  background-image:
+    /* Ambient mesh */
+    radial-gradient(ellipse 150% 130% at 20% 30%, var(--ambient-a), transparent 70%),
+    radial-gradient(ellipse 130% 110% at 80% 15%, var(--ambient-b), transparent 68%),
+    radial-gradient(ellipse 160% 140% at 50% 95%, var(--ambient-c), transparent 74%),
+    radial-gradient(ellipse 120% 100% at 65% 58%, var(--ambient-d), transparent 66%),
+    /* Deep violet zenith — the sky directly overhead as stars emerge */
+    radial-gradient(ellipse 120% 72% at 50% 0%, rgba(22, 8, 55, 0.88), transparent 68%),
+    /* Amber-to-magenta band across mid-sky — the twilight gradient */
+    linear-gradient(180deg,
+      transparent 0%,
+      rgba(120, 40, 80, 0.18) 42%,
+      rgba(195, 75, 22, 0.28) 72%,
+      rgba(230, 105, 20, 0.22) 86%,
+      transparent 100%
+    ),
+    /* Golden horizon glow — widest, most feathered */
+    radial-gradient(ellipse 140% 48% at 50% 100%, rgba(215, 95, 18, 0.30), transparent 58%),
+    /* The sun — a bright spot just under the horizon line */
+    radial-gradient(ellipse 22% 14% at 50% 100%, rgba(255, 175, 50, 0.55), transparent 50%),
+    /* Warm orange corona around sun */
+    radial-gradient(ellipse 55% 25% at 50% 100%, rgba(240, 130, 30, 0.22), transparent 55%),
+    /* Crepuscular rays — subtle diagonal streaks of light */
+    repeating-linear-gradient(
+      -12deg,
+      transparent,
+      transparent 38px,
+      rgba(220, 110, 25, 0.025) 38px,
+      rgba(220, 110, 25, 0.025) 40px
+    ),
+    /* Detailed treeline silhouette — firs, pines, and bare branches */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='200' viewBox='0 0 480 200'%3E%3Cpath fill='%23080308' d='M0 200V140 L6 128 10 140 14 118 18 135 22 108 28 132 34 115 38 138 42 100 48 128 54 105 60 130 66 92 72 125 76 108 82 130 88 95 94 122 100 105 106 128 112 98 118 125 124 108 130 132 136 112 142 136 148 118 154 140 160 105 166 132 172 115 178 138 184 108 190 135 196 118 202 138 208 100 214 128 220 110 226 135 232 95 238 125 244 108 250 130 256 98 262 125 268 112 274 134 280 108 286 132 292 115 298 138 304 105 310 130 316 118 322 140 328 108 334 132 340 115 346 138 352 100 358 128 364 112 370 134 376 105 382 130 388 115 394 138 400 108 406 132 412 95 418 125 424 108 430 130 436 98 442 125 448 110 454 132 460 105 466 128 472 115 478 136 480 120 V200z'/%3E%3Cpath fill='%230c040a' d='M0 200V158 L8 148 16 158 22 145 30 156 38 148 46 158 54 150 62 160 70 152 80 162 88 154 98 162 108 155 118 163 128 156 138 165 148 157 158 163 168 156 178 164 188 157 200 164 210 158 220 165 230 158 242 164 252 157 264 164 274 156 284 163 296 156 308 164 318 157 330 163 342 156 354 164 364 156 376 163 388 157 400 164 412 156 424 163 436 156 448 163 460 156 472 162 480 158 V200z'/%3E%3C/svg%3E"),
+    /* First stars — warm-tinted, fading in from zenith */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='260'%3E%3Ccircle cx='38' cy='22' r='0.9' fill='%23ffd8b0' fill-opacity='0.55'/%3E%3Ccircle cx='95' cy='15' r='0.7' fill='%23ffe0c0' fill-opacity='0.50'/%3E%3Ccircle cx='152' cy='30' r='1.0' fill='%23ffd0a0' fill-opacity='0.48'/%3E%3Ccircle cx='210' cy='18' r='0.7' fill='%23ffc898' fill-opacity='0.44'/%3E%3Ccircle cx='268' cy='26' r='0.8' fill='%23ffd8b0' fill-opacity='0.40'/%3E%3Ccircle cx='58' cy='50' r='0.6' fill='%23ffe0c0' fill-opacity='0.35'/%3E%3Ccircle cx='122' cy='44' r='0.7' fill='%23ffd0a8' fill-opacity='0.30'/%3E%3Ccircle cx='185' cy='58' r='0.8' fill='%23ffc8a0' fill-opacity='0.28'/%3E%3Ccircle cx='245' cy='42' r='0.6' fill='%23ffd8b8' fill-opacity='0.25'/%3E%3Ccircle cx='300' cy='55' r='0.7' fill='%23ffc898' fill-opacity='0.22'/%3E%3Ccircle cx='18' cy='78' r='0.5' fill='%23ffe0c0' fill-opacity='0.18'/%3E%3Ccircle cx='165' cy='72' r='0.6' fill='%23ffd0b0' fill-opacity='0.15'/%3E%3C/svg%3E");
+  background-size:
+    155% 155%, 145% 145%, 165% 165%, 140% 140%,
+    100% 100%,
+    100% 100%,
+    130% 55%, 70% 28%, 90% 42%,
+    100% 100%,
+    480px 200px,
+    320px 260px;
+  background-position:
+    0% 0%, 100% 0%, 50% 100%, 65% 55%,
+    0 0,
+    0 0,
+    50% 100%, 50% 100%, 50% 100%,
+    0 0,
+    center bottom,
+    0 0;
+  background-repeat:
+    repeat, repeat, repeat, repeat,
+    no-repeat,
+    no-repeat,
+    no-repeat, no-repeat, no-repeat,
+    repeat,
+    no-repeat, no-repeat;
+}
+
+/* Dusk: amber + rose glow pulse at the horizon */
+html[data-workshop-bg="dusk"]::after {
+  background-image:
+    radial-gradient(ellipse 150% 55% at 50% 100%, rgba(210, 85, 18, 0.18), transparent 100%),
+    radial-gradient(ellipse 90% 32% at 50% 100%, rgba(255, 160, 40, 0.14), transparent 100%),
+    radial-gradient(ellipse 50% 18% at 50% 100%, rgba(255, 200, 80, 0.10), transparent 100%);
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  opacity: 1;
+  animation: ember-glow-pulse 45.9s ease-in-out infinite alternate;
+}
+
+@keyframes ember-glow-pulse {
+  from { opacity: 0.8; }
+  to   { opacity: 1.0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-workshop-bg="dusk"]::after { animation: none; }
+}
+
+/* ===== themes/winter.css ===== */
+
+/* ---- Winter: pale ice-blue, crystalline light, cool silver ---- */
+html[data-workshop-bg="winter"] {
+  color-scheme: light;
+  --bg: #c7dbee;
+  --surface: #d9e7f4;
+  --surface-2: #cee0f0;
+  --surface-elevated: #eaf3fb;
+  --border: #9db6d2;
+  --text: #0b1626;
+  --muted: #3f597a;
+  --accent: #235f9c;
+  --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
+  --selection-bg: color-mix(in srgb, var(--accent) 16%, #d4e4f4);
+  --selection-fg: var(--text);
+  --danger: #b02020;
+  --net-line: rgba(60, 100, 155, 0.04);
+  --ambient-a: rgba(100, 160, 220, 0.06);
+  --ambient-b: rgba(70, 120, 180, 0.05);
+  --ambient-c: rgba(130, 185, 240, 0.055);
+  --ambient-d: rgba(230, 175, 95, 0.04);
+  --shine-top: rgba(255, 255, 255, 0.42);
+  --shine-mid: rgba(235, 190, 115, 0.045);
+  --after-blend: multiply;
+  --after-opacity: 0.22;
+  --after-animation: studio-light-soft 377.1s ease-in-out infinite alternate;
+  --shadow-1: 0 3px 14px color-mix(in srgb, #000 4%, transparent);
+  --shadow-2: 0 4px 18px color-mix(in srgb, #000 6%, transparent);
+  --shadow-3: 0 14px 46px color-mix(in srgb, #000 14%, transparent);
+}
+html[data-workshop-bg="winter"] body::before {
+  animation: ambient-drift 446.25s ease-in-out infinite alternate;
+  background-image:
+    radial-gradient(ellipse 130% 110% at 14% 22%, var(--ambient-a), transparent 72%),
+    radial-gradient(ellipse 110% 95% at 86% 18%, var(--ambient-b), transparent 70%),
+    radial-gradient(ellipse 140% 120% at 50% 88%, var(--ambient-c), transparent 74%),
+    radial-gradient(ellipse 100% 90% at 70% 58%, var(--ambient-d), transparent 68%),
+    /* Pale zenith */
+    radial-gradient(ellipse 100% 65% at 50% 0%, color-mix(in srgb, #fff 8%, transparent), transparent 68%),
+    /* Warm winter-sun shaft upper-left, for contrast against the cool base */
+    radial-gradient(ellipse 60% 45% at 8% 10%, color-mix(in srgb, #ffdca0 10%, transparent), transparent 62%),
+    /* Snow-blanket ground */
+    radial-gradient(ellipse 130% 38% at 50% 100%, color-mix(in srgb, #f0f6ff 24%, transparent), transparent 55%),
+    /* Frosted upper corners */
+    radial-gradient(ellipse 35% 30% at 0% 0%, color-mix(in srgb, #ffffff 20%, transparent), transparent 60%),
+    radial-gradient(ellipse 35% 30% at 100% 0%, color-mix(in srgb, #ffffff 18%, transparent), transparent 60%),
+    /* Snowflake / ice crystal lattice */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80'%3E%3Cg stroke='%232f6fae12' stroke-width='0.6' fill='none'%3E%3Cline x1='40' y1='4' x2='40' y2='76'/%3E%3Cline x1='4' y1='40' x2='76' y2='40'/%3E%3Cline x1='12' y1='12' x2='68' y2='68'/%3E%3Cline x1='68' y1='12' x2='12' y2='68'/%3E%3Cline x1='40' y1='4' x2='34' y2='14'/%3E%3Cline x1='40' y1='4' x2='46' y2='14'/%3E%3Cline x1='40' y1='76' x2='34' y2='66'/%3E%3Cline x1='40' y1='76' x2='46' y2='66'/%3E%3Cline x1='4' y1='40' x2='14' y2='34'/%3E%3Cline x1='4' y1='40' x2='14' y2='46'/%3E%3Cline x1='76' y1='40' x2='66' y2='34'/%3E%3Cline x1='76' y1='40' x2='66' y2='46'/%3E%3C/g%3E%3Ccircle cx='40' cy='40' r='2' fill='%232f6fae10'/%3E%3C/svg%3E"),
+    /* Hero: large snowflake watermark */
+    var(--hero-snowflake, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='360' viewBox='0 0 360 360'%3E%3Cg stroke='%232f6fae' stroke-opacity='0.14' stroke-width='1.3' fill='none' stroke-linecap='round' transform='translate(180 180)'%3E%3Cg%3E%3Cline x1='0' y1='-150' x2='0' y2='150'/%3E%3Cline x1='-150' y1='0' x2='150' y2='0'/%3E%3Cline x1='-106' y1='-106' x2='106' y2='106'/%3E%3Cline x1='106' y1='-106' x2='-106' y2='106'/%3E%3C/g%3E%3Cg%3E%3Cpath d='M0 -150 L-12 -132 M0 -150 L12 -132 M0 -120 L-10 -108 M0 -120 L10 -108 M0 -90 L-8 -80 M0 -90 L8 -80'/%3E%3Cpath d='M0 150 L-12 132 M0 150 L12 132 M0 120 L-10 108 M0 120 L10 108 M0 90 L-8 80 M0 90 L8 80'/%3E%3Cpath d='M-150 0 L-132 -12 M-150 0 L-132 12 M-120 0 L-108 -10 M-120 0 L-108 10 M-90 0 L-80 -8 M-90 0 L-80 8'/%3E%3Cpath d='M150 0 L132 -12 M150 0 L132 12 M120 0 L108 -10 M120 0 L108 10 M90 0 L80 -8 M90 0 L80 8'/%3E%3Cpath d='M-106 -106 L-118 -94 M-106 -106 L-94 -118 M-85 -85 L-95 -75 M-85 -85 L-75 -95 M106 106 L94 118 M106 106 L118 94 M85 85 L75 95 M85 85 L95 75 M-106 106 L-94 118 M-106 106 L-118 94 M106 -106 L118 -94 M106 -106 L94 -118'/%3E%3C/g%3E%3Ccircle r='8' fill='%232f6fae' fill-opacity='0.12'/%3E%3C/g%3E%3C/svg%3E")),
+    /* Hero: dense evergreen forest at horizon */
+    var(--hero-treeline, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='220' viewBox='0 0 480 220'%3E%3Cg fill='%231a2638' fill-opacity='0.35'%3E%3Cpath d='M20 220 L20 130 L8 158 L14 158 L4 178 L12 178 L0 198 L40 198 L28 178 L36 178 L26 158 L32 158 Z'/%3E%3Cpath d='M62 220 L62 110 L48 144 L56 144 L42 170 L52 170 L38 192 L86 192 L72 170 L82 170 L68 144 L76 144 Z'/%3E%3Cpath d='M110 220 L110 124 L96 154 L104 154 L92 178 L102 178 L88 198 L132 198 L118 178 L128 178 L116 154 L124 154 Z'/%3E%3Cpath d='M156 220 L156 100 L142 138 L150 138 L136 166 L146 166 L132 190 L180 190 L166 166 L176 166 L162 138 L170 138 Z'/%3E%3Cpath d='M204 220 L204 116 L190 148 L198 148 L186 172 L196 172 L184 194 L224 194 L212 172 L222 172 L210 148 L218 148 Z'/%3E%3Cpath d='M248 220 L248 108 L234 142 L242 142 L228 168 L238 168 L224 192 L272 192 L260 168 L270 168 L256 142 L262 142 Z'/%3E%3Cpath d='M296 220 L296 122 L282 152 L290 152 L278 176 L288 176 L274 196 L318 196 L306 176 L314 176 L302 152 L310 152 Z'/%3E%3Cpath d='M342 220 L342 104 L328 140 L336 140 L322 168 L332 168 L318 192 L366 192 L354 168 L364 168 L350 140 L358 140 Z'/%3E%3Cpath d='M388 220 L388 120 L374 150 L382 150 L370 174 L380 174 L366 194 L410 194 L398 174 L408 174 L396 150 L402 150 Z'/%3E%3Cpath d='M432 220 L432 112 L418 144 L426 144 L414 170 L424 170 L410 192 L458 192 L446 170 L456 170 L442 144 L450 144 Z'/%3E%3C/g%3E%3Crect x='0' y='190' width='480' height='30' fill='%23f0f6ff' fill-opacity='0.4'/%3E%3Cpath fill='%23f0f6ff' fill-opacity='0.32' d='M0 200 Q60 192 120 196 Q180 200 240 194 Q300 188 360 196 Q420 204 480 198 L480 220 L0 220 Z'/%3E%3C/svg%3E"));
+  background-size:
+    160% 160%, 155% 155%, 170% 170%, 150% 150%,
+    100% 55%, 65% 50%,
+    100% 40%,
+    100% 100%, 100% 100%,
+    160px 160px,
+    360px 360px,
+    480px 220px;
+  background-position:
+    0% 0%, 100% 0%, 50% 100%, 70% 55%,
+    50% 0%, 0% 0%,
+    50% 100%,
+    0 0, 100% 0%,
+    12% 8%,
+    50% 32%,
+    50% 100%;
+}
+
+/* Winter: drifting snowfall + evergreen line + frosted corners */
+html[data-workshop-bg="winter"]::after {
+  background-image:
+    /* Dense snow particles */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='340' height='340'%3E%3Ccircle cx='24' cy='18' r='1.0' fill='%23ffffff' fill-opacity='0.55'/%3E%3Ccircle cx='88' cy='45' r='0.7' fill='%23ddeeff' fill-opacity='0.45'/%3E%3Ccircle cx='155' cy='12' r='1.1' fill='%23ffffff' fill-opacity='0.50'/%3E%3Ccircle cx='222' cy='38' r='0.7' fill='%23e8f4ff' fill-opacity='0.42'/%3E%3Ccircle cx='304' cy='22' r='1.0' fill='%23ffffff' fill-opacity='0.46'/%3E%3Ccircle cx='52' cy='98' r='0.9' fill='%23ffffff' fill-opacity='0.40'/%3E%3Ccircle cx='128' cy='82' r='1.2' fill='%23ddeeff' fill-opacity='0.42'/%3E%3Ccircle cx='208' cy='108' r='0.7' fill='%23e0f0ff' fill-opacity='0.38'/%3E%3Ccircle cx='280' cy='78' r='0.9' fill='%23ffffff' fill-opacity='0.36'/%3E%3Ccircle cx='32' cy='168' r='0.8' fill='%23e8f4ff' fill-opacity='0.30'/%3E%3Ccircle cx='112' cy='148' r='1.1' fill='%23ddeeff' fill-opacity='0.32'/%3E%3Ccircle cx='182' cy='178' r='0.7' fill='%23ffffff' fill-opacity='0.28'/%3E%3Ccircle cx='254' cy='162' r='0.8' fill='%23ddeeff' fill-opacity='0.26'/%3E%3Ccircle cx='62' cy='232' r='0.9' fill='%23ffffff' fill-opacity='0.24'/%3E%3Ccircle cx='148' cy='248' r='0.7' fill='%23e0f0ff' fill-opacity='0.22'/%3E%3Ccircle cx='224' cy='225' r='1.0' fill='%23ffffff' fill-opacity='0.24'/%3E%3Ccircle cx='298' cy='254' r='0.8' fill='%23ddeeff' fill-opacity='0.22'/%3E%3Ccircle cx='38' cy='302' r='1.1' fill='%23ffffff' fill-opacity='0.20'/%3E%3Ccircle cx='118' cy='318' r='0.7' fill='%23e0f0ff' fill-opacity='0.18'/%3E%3Ccircle cx='202' cy='298' r='0.9' fill='%23ffffff' fill-opacity='0.20'/%3E%3Ccircle cx='268' cy='320' r='0.7' fill='%23ddeeff' fill-opacity='0.18'/%3E%3C/svg%3E"),
+    /* Larger blurred flakes (foreground) */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Ccircle cx='40' cy='30' r='2.2' fill='%23ffffff' fill-opacity='0.20'/%3E%3Ccircle cx='128' cy='62' r='2.6' fill='%23ddeeff' fill-opacity='0.18'/%3E%3Ccircle cx='188' cy='118' r='2.0' fill='%23ffffff' fill-opacity='0.18'/%3E%3Ccircle cx='62' cy='148' r='2.4' fill='%23ddeeff' fill-opacity='0.16'/%3E%3Ccircle cx='148' cy='188' r='2.2' fill='%23ffffff' fill-opacity='0.14'/%3E%3C/svg%3E");
+  background-size: 340px 340px, 220px 220px;
+  background-repeat: repeat, repeat;
+  mix-blend-mode: screen;
+  opacity: 1;
+  animation: winter-snowfall 153s linear infinite;
+}
+
+/* Each flake layer loops by exactly one of its own tile sizes so the seam
+   is invisible; the two layers drift at different rates for parallax. */
+@keyframes winter-snowfall {
+  0%   { background-position: 0 0, 0 0; }
+  100% { background-position: -340px 340px, -220px 220px; }
+}
+
+/* Winter body::after uses shared backdrop vars */
+
+/* Focus mode: drop the placed snowflake watermark + evergreen horizon */
+html[data-writing-focus-v2][data-workshop-bg="winter"] {
+  --hero-snowflake: none;
+  --hero-treeline: none;
+}
+
+/* ===== themes/autumn.css ===== */
+
+/* ---- Autumn: warm dark amber, falling leaves ---- */
+html[data-workshop-bg="autumn"] {
+  color-scheme: dark;
+  --bg: #150c05;
+  --surface: #20120a;
+  --surface-2: #29170c;
+  --surface-elevated: color-mix(in srgb, var(--surface) 88%, var(--bg));
+  --border: #4c2a10;
+  --text: #ecd8b8;
+  --muted: #b78a58;
+  --accent: #c8641f;
+  --accent-soft: color-mix(in srgb, var(--accent) 22%, transparent);
+  --selection-bg: color-mix(in srgb, var(--accent) 26%, var(--surface));
+  --selection-fg: var(--text);
+  --danger: #ff9a7a;
+  --net-line: rgba(224, 145, 55, 0.032);
+  --ambient-a: rgba(205, 105, 25, 0.07);
+  --ambient-b: rgba(145, 68, 15, 0.055);
+  --ambient-c: rgba(228, 135, 38, 0.06);
+  --ambient-d: rgba(170, 85, 20, 0.046);
+  --shine-top: rgba(242, 182, 92, 0.05);
+  --shine-mid: rgba(180, 95, 28, 0.036);
+  --after-opacity: 0.36;
+  --shadow-1: 0 3px 14px color-mix(in srgb, #000 48%, transparent);
+  --shadow-2: 0 4px 18px color-mix(in srgb, #000 55%, transparent);
+  --shadow-3: 0 10px 38px color-mix(in srgb, #000 58%, transparent);
+}
+html[data-workshop-bg="autumn"] body::before {
+  animation: ember-drift 331.5s ease-in-out infinite alternate;
+  background-image:
+    radial-gradient(ellipse 200% 130% at 5% 10%, color-mix(in srgb, var(--ambient-a) 80%, var(--ambient-c)), transparent 68%),
+    radial-gradient(ellipse 200% 130% at 95% 75%, color-mix(in srgb, var(--ambient-b) 80%, var(--ambient-d)), transparent 68%),
+    /* Late-afternoon sun upper right */
+    radial-gradient(ellipse 65% 50% at 88% 2%, color-mix(in srgb, #e08820 22%, transparent), transparent 58%),
+    radial-gradient(ellipse 25% 22% at 88% 4%, color-mix(in srgb, #ffc060 16%, transparent), transparent 55%),
+    /* Warm amber mid-glow */
+    radial-gradient(ellipse 80% 60% at 22% 38%, color-mix(in srgb, #c07010 13%, transparent), transparent 62%),
+    /* Warm ground (leaf litter) */
+    radial-gradient(ellipse 130% 48% at 50% 100%, color-mix(in srgb, #a85012 19%, transparent), transparent 55%),
+    /* Smoky horizon darkening */
+    linear-gradient(180deg, transparent 48%, color-mix(in srgb, #0a0301 60%, transparent) 100%),
+    /* Hero: large maple tree with golden canopy left */
+    var(--hero-img, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='340' height='420' viewBox='0 0 340 420'%3E%3Cpath fill='%23150802' fill-opacity='0.55' d='M150 420 Q145 320 138 240 Q130 160 122 100 L130 60 L135 92 L142 60 L148 96 L154 60 L160 92 L168 64 Q174 100 168 130 Q160 180 162 230 Q166 290 168 360 Q170 410 168 420 Z'/%3E%3Cg%3E%3Cellipse cx='80' cy='120' rx='62' ry='38' fill='%23c85812' fill-opacity='0.40'/%3E%3Cellipse cx='160' cy='80' rx='75' ry='42' fill='%23d86818' fill-opacity='0.42'/%3E%3Cellipse cx='235' cy='115' rx='58' ry='35' fill='%23a8480c' fill-opacity='0.38'/%3E%3Cellipse cx='115' cy='168' rx='42' ry='26' fill='%23e07820' fill-opacity='0.35'/%3E%3Cellipse cx='198' cy='168' rx='48' ry='28' fill='%23b85012' fill-opacity='0.36'/%3E%3Cellipse cx='160' cy='130' rx='90' ry='52' fill='%23d46814' fill-opacity='0.28'/%3E%3C/g%3E%3Cg fill='%23ffa840' fill-opacity='0.35'%3E%3Ccircle cx='90' cy='110' r='3'/%3E%3Ccircle cx='168' cy='75' r='4'/%3E%3Ccircle cx='220' cy='118' r='3.5'/%3E%3Ccircle cx='130' cy='155' r='2.5'/%3E%3Ccircle cx='195' cy='160' r='3'/%3E%3Ccircle cx='105' cy='80' r='2.5'/%3E%3Ccircle cx='240' cy='90' r='3'/%3E%3C/g%3E%3C/svg%3E")),
+    /* Falling leaves (mid-air) */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='340' height='340' viewBox='0 0 340 340'%3E%3Cg%3E%3Cpath d='M48 58 L52 52 L60 50 L66 56 L60 62 L52 64 Z' fill='%23d46414' fill-opacity='0.30' transform='rotate(35 56 58)'/%3E%3Cpath d='M120 32 L124 27 L132 26 L138 32 L132 38 L124 40 Z' fill='%239e340a' fill-opacity='0.25' transform='rotate(-22 128 32)'/%3E%3Cpath d='M190 68 L194 62 L202 60 L208 66 L202 72 L194 74 Z' fill='%23e47218' fill-opacity='0.28' transform='rotate(48 198 68)'/%3E%3Cpath d='M32 138 L36 132 L46 130 L52 138 L46 145 L36 147 Z' fill='%23b2440c' fill-opacity='0.24' transform='rotate(-16 40 138)'/%3E%3Cpath d='M155 112 L159 107 L165 106 L170 112 L165 117 L159 119 Z' fill='%23e47218' fill-opacity='0.26' transform='rotate(62 162 112)'/%3E%3Cpath d='M228 94 L232 88 L240 86 L246 94 L240 102 L232 104 Z' fill='%23983008' fill-opacity='0.22' transform='rotate(-32 236 94)'/%3E%3Cpath d='M86 168 L90 162 L96 160 L102 166 L96 174 L90 176 Z' fill='%23c65812' fill-opacity='0.24' transform='rotate(26 94 168)'/%3E%3Cpath d='M210 158 L214 152 L222 150 L228 158 L222 166 L214 168 Z' fill='%23ac410c' fill-opacity='0.20' transform='rotate(-42 218 158)'/%3E%3Cpath d='M62 218 L66 213 L72 212 L78 218 L72 223 L66 225 Z' fill='%23d85a10' fill-opacity='0.20' transform='rotate(18 70 218)'/%3E%3Cpath d='M170 225 L174 220 L182 218 L188 226 L182 234 L174 236 Z' fill='%23a03808' fill-opacity='0.18' transform='rotate(-55 178 226)'/%3E%3Cpath d='M278 282 L282 277 L288 276 L294 282 L288 288 L282 290 Z' fill='%23c45810' fill-opacity='0.16' transform='rotate(30 286 282)'/%3E%3C/g%3E%3C/svg%3E"),
+    /* Distant tree silhouette horizon */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='180' viewBox='0 0 480 180'%3E%3Cpath fill='%23140802' fill-opacity='0.42' d='M0 180V128 L8 116 14 128 22 108 30 128 40 102 48 126 58 108 66 128 78 98 86 124 98 106 106 126 118 96 128 124 140 106 148 128 160 100 170 124 182 106 190 128 204 96 214 124 226 106 236 126 250 98 260 124 272 106 282 126 296 102 308 126 320 110 332 128 346 100 358 126 372 108 384 128 396 104 408 126 422 110 434 128 448 102 460 126 480 114V180Z'/%3E%3Cpath fill='%23080300' fill-opacity='0.32' d='M0 180V152 L14 144 28 152 44 138 60 152 78 140 96 154 116 138 136 152 156 140 178 154 198 138 220 152 240 140 262 154 282 138 304 152 322 140 344 154 366 138 388 152 408 140 430 154 452 138 472 152 480 146V180Z'/%3E%3C/svg%3E"),
+    /* Campfire glow lower-left */
+    radial-gradient(ellipse 18% 22% at 14% 92%, color-mix(in srgb, #ff8030 28%, transparent), transparent 55%),
+    radial-gradient(ellipse 8% 10% at 14% 92%, color-mix(in srgb, #ffd060 22%, transparent), transparent 60%),
+    /* Ground fog drift */
+    radial-gradient(ellipse 120% 16% at 50% 100%, color-mix(in srgb, #d09060 10%, transparent), transparent 58%);
+  background-size:
+    200% 200%, 200% 200%,
+    100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%,
+    340px 420px,
+    340px 340px,
+    480px 180px,
+    100% 100%, 100% 100%,
+    100% 100%;
+  background-position:
+    0% 0%, 100% 100%,
+    0% 0%, 0% 0%, 0% 0%, 0% 0%, 0 0,
+    4% 12%,
+    50% 30%,
+    50% 96%,
+    0 0, 0 0,
+    0 0;
+  background-repeat:
+    repeat, repeat,
+    repeat, repeat, repeat, repeat, repeat,
+    no-repeat,
+    repeat,
+    repeat-x,
+    no-repeat, no-repeat,
+    no-repeat;
+}
+
+/* Autumn: drifting leaf motion + campfire flicker */
+html[data-workshop-bg="autumn"]::after {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cpath d='M60 90 L66 84 L74 82 L80 90 L74 98 L66 100 Z' fill='%23ff9038' fill-opacity='0.42' transform='rotate(25 70 90)'/%3E%3Cpath d='M180 50 L186 44 L194 42 L200 50 L194 58 L186 60 Z' fill='%23e07020' fill-opacity='0.40' transform='rotate(-15 190 50)'/%3E%3Cpath d='M270 110 L276 104 L284 102 L290 110 L284 118 L276 120 Z' fill='%23d06018' fill-opacity='0.36' transform='rotate(42 280 110)'/%3E%3Cpath d='M90 180 L96 174 L104 172 L110 180 L104 188 L96 190 Z' fill='%23ff8830' fill-opacity='0.38' transform='rotate(-30 100 180)'/%3E%3Cpath d='M210 220 L216 214 L224 212 L230 220 L224 228 L216 230 Z' fill='%23c85812' fill-opacity='0.34' transform='rotate(55 220 220)'/%3E%3Cpath d='M40 260 L46 254 L54 252 L60 260 L54 268 L46 270 Z' fill='%23e07020' fill-opacity='0.30' transform='rotate(-22 50 260)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse 16% 18% at 14% 92%, rgba(255, 130, 40, 0.30), transparent 100%),
+    radial-gradient(ellipse 8% 9% at 14% 92%, rgba(255, 200, 90, 0.22), transparent 100%);
+  background-size: 320px 320px, 100% 100%, 100% 100%;
+  background-position: 0 0, 0 0, 0 0;
+  background-repeat: repeat, no-repeat, no-repeat;
+  mix-blend-mode: screen;
+  opacity: 1;
+  animation: autumn-drift 178.5s linear infinite;
+}
+
+/* Loop by exactly one leaf-tile (320px) so the seam is invisible.
+   Animating background-position keeps the no-repeat radial gradients pinned. */
+@keyframes autumn-drift {
+  0%   { background-position: 0 0, 0 0, 0 0; }
+  100% { background-position: -320px 320px, 0 0, 0 0; }
+}
+
+/* Focus mode: drop the placed maple-tree hero, keep ambient wash + tiles */
+html[data-writing-focus-v2][data-workshop-bg="autumn"] {
+  --hero-img: none;
+}
+
+/* Autumn body::after uses shared backdrop vars */
+
+/* ===== themes/spring.css ===== */
+
+/* ---- Spring: fresh green, scattered blossoms ---- */
+html[data-workshop-bg="spring"] {
+  color-scheme: light;
+  --bg: #f0f6e8;
+  --surface: #f8fcf2;
+  --surface-2: #f2f8eb;
+  --surface-elevated: color-mix(in srgb, var(--surface) 92%, #fff);
+  --border: #c4d8b4;
+  --text: #142210;
+  --muted: #5a7050;
+  --accent: #4a8c38;
+  --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
+  --selection-bg: color-mix(in srgb, var(--accent) 16%, #d0e8c0);
+  --selection-fg: var(--text);
+  --danger: #c0321e;
+  --net-line: rgba(60, 120, 40, 0.045);
+  --ambient-a: rgba(80, 160, 60, 0.060);
+  --ambient-b: rgba(55, 115, 42, 0.048);
+  --ambient-c: rgba(100, 185, 75, 0.052);
+  --ambient-d: rgba(45, 95, 35, 0.038);
+  --shine-top: rgba(255, 255, 255, 0.40);
+  --shine-mid: rgba(140, 200, 110, 0.038);
+  --after-blend: multiply;
+  --after-opacity: 0.28;
+  --after-animation: studio-light-soft 403.2s ease-in-out infinite alternate;
+  --shadow-1: 0 3px 14px color-mix(in srgb, #000 3%, transparent);
+  --shadow-2: 0 3px 14px color-mix(in srgb, #000 5%, transparent);
+  --shadow-3: 0 14px 46px color-mix(in srgb, #000 22%, transparent);
+}
+
+html[data-workshop-bg="spring"] body::before {
+  animation: ambient-drift 408s ease-in-out infinite alternate;
+  background-image:
+    radial-gradient(ellipse 200% 130% at 5% 10%, var(--ambient-a), transparent 72%),
+    radial-gradient(ellipse 200% 130% at 95% 75%, var(--ambient-b), transparent 70%),
+    /* Pink blossom haze across sky */
+    radial-gradient(ellipse 80% 50% at 18% 4%, color-mix(in srgb, #f0a0b8 22%, transparent), transparent 62%),
+    radial-gradient(ellipse 65% 45% at 82% 6%, color-mix(in srgb, #ffb8d0 18%, transparent), transparent 60%),
+    /* Soft lavender mid */
+    radial-gradient(ellipse 50% 35% at 50% 28%, color-mix(in srgb, #c8a0e0 12%, transparent), transparent 60%),
+    /* Morning golden lower */
+    radial-gradient(ellipse 70% 50% at 92% 92%, color-mix(in srgb, #f8e060 18%, transparent), transparent 58%),
+    /* Green canopy */
+    radial-gradient(ellipse 120% 45% at 50% 100%, color-mix(in srgb, #78cc48 18%, transparent), transparent 58%),
+    /* Even grass band — full width along bottom edge */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='60' viewBox='0 0 240 60'%3E%3Cpath fill='%2358a830' fill-opacity='0.55' d='M0 60 L0 38 Q12 30 24 36 Q36 26 48 34 Q60 24 72 32 Q84 26 96 34 Q108 22 120 32 Q132 28 144 34 Q156 24 168 32 Q180 28 192 34 Q204 26 216 34 Q228 30 240 36 L240 60 Z'/%3E%3Cg stroke='%23386818' stroke-opacity='0.55' stroke-width='1' fill='none' stroke-linecap='round'%3E%3Cpath d='M8 60 Q10 48 8 38'/%3E%3Cpath d='M22 60 Q24 46 22 36'/%3E%3Cpath d='M40 60 Q42 50 40 40'/%3E%3Cpath d='M58 60 Q60 46 58 36'/%3E%3Cpath d='M76 60 Q78 48 76 38'/%3E%3Cpath d='M94 60 Q96 46 94 36'/%3E%3Cpath d='M112 60 Q114 48 112 38'/%3E%3Cpath d='M130 60 Q132 46 130 36'/%3E%3Cpath d='M148 60 Q150 48 148 38'/%3E%3Cpath d='M166 60 Q168 46 166 36'/%3E%3Cpath d='M184 60 Q186 48 184 38'/%3E%3Cpath d='M202 60 Q204 46 202 36'/%3E%3Cpath d='M220 60 Q222 48 220 38'/%3E%3C/g%3E%3C/svg%3E"),
+    /* Blossom branch entering from LEFT edge (mid-upper) */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='280' height='360' viewBox='0 0 280 360'%3E%3Cg fill='none' stroke='%23604030' stroke-opacity='0.45' stroke-linecap='round'%3E%3Cpath stroke-width='4.5' d='M0 90 Q60 102 120 130 Q170 154 204 196'/%3E%3Cpath stroke-width='2.4' d='M48 100 Q54 122 58 144 M88 116 Q92 138 94 160 M128 138 Q130 160 130 180 M168 168 Q168 190 170 212 M188 184 Q198 200 204 218'/%3E%3C/g%3E%3Cg%3E%3Ccircle cx='28' cy='84' r='4.5' fill='%23ffa0c0' fill-opacity='0.55'/%3E%3Ccircle cx='52' cy='106' r='5' fill='%23ffb0d0' fill-opacity='0.52'/%3E%3Ccircle cx='76' cy='116' r='4' fill='%23ff90b8' fill-opacity='0.55'/%3E%3Ccircle cx='102' cy='130' r='5' fill='%23ffa8c8' fill-opacity='0.50'/%3E%3Ccircle cx='128' cy='148' r='4.5' fill='%23ffb8d0' fill-opacity='0.52'/%3E%3Ccircle cx='154' cy='170' r='5' fill='%23ffa0c0' fill-opacity='0.50'/%3E%3Ccircle cx='180' cy='192' r='4' fill='%23ff98b8' fill-opacity='0.48'/%3E%3Ccircle cx='204' cy='216' r='4.5' fill='%23ffb0c8' fill-opacity='0.50'/%3E%3Ccircle cx='66' cy='138' r='3.5' fill='%23ffa8c8' fill-opacity='0.45'/%3E%3Ccircle cx='108' cy='160' r='3.5' fill='%23ffa0c0' fill-opacity='0.42'/%3E%3Ccircle cx='144' cy='182' r='3.5' fill='%23ffb8d0' fill-opacity='0.42'/%3E%3Ccircle cx='184' cy='208' r='3' fill='%23ffa8c8' fill-opacity='0.40'/%3E%3C/g%3E%3C/svg%3E"),
+    /* Blossom branch entering from RIGHT edge (mid-lower) */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='280' height='360' viewBox='0 0 280 360'%3E%3Cg fill='none' stroke='%23604030' stroke-opacity='0.45' stroke-linecap='round'%3E%3Cpath stroke-width='4.5' d='M280 120 Q220 132 160 158 Q110 180 76 224'/%3E%3Cpath stroke-width='2.4' d='M232 130 Q226 152 222 174 M192 148 Q188 170 186 192 M152 170 Q150 192 150 212 M112 198 Q112 220 110 240 M92 214 Q82 230 76 248'/%3E%3C/g%3E%3Cg%3E%3Ccircle cx='252' cy='114' r='4.5' fill='%23ffa0c0' fill-opacity='0.55'/%3E%3Ccircle cx='228' cy='134' r='5' fill='%23ffb0d0' fill-opacity='0.52'/%3E%3Ccircle cx='204' cy='146' r='4' fill='%23ff90b8' fill-opacity='0.55'/%3E%3Ccircle cx='178' cy='160' r='5' fill='%23ffa8c8' fill-opacity='0.50'/%3E%3Ccircle cx='152' cy='178' r='4.5' fill='%23ffb8d0' fill-opacity='0.52'/%3E%3Ccircle cx='126' cy='200' r='5' fill='%23ffa0c0' fill-opacity='0.50'/%3E%3Ccircle cx='100' cy='220' r='4' fill='%23ff98b8' fill-opacity='0.48'/%3E%3Ccircle cx='76' cy='244' r='4.5' fill='%23ffb0c8' fill-opacity='0.50'/%3E%3Ccircle cx='214' cy='168' r='3.5' fill='%23ffa8c8' fill-opacity='0.45'/%3E%3Ccircle cx='172' cy='190' r='3.5' fill='%23ffa0c0' fill-opacity='0.42'/%3E%3Ccircle cx='136' cy='212' r='3.5' fill='%23ffb8d0' fill-opacity='0.42'/%3E%3Ccircle cx='96' cy='236' r='3' fill='%23ffa8c8' fill-opacity='0.40'/%3E%3C/g%3E%3C/svg%3E"),
+    /* Overhanging blossom branches from top corners */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='220' viewBox='0 0 480 220'%3E%3Cg fill='none' stroke='%23604030' stroke-opacity='0.42' stroke-linecap='round'%3E%3Cpath stroke-width='4' d='M0 20 Q60 28 120 48 Q160 62 188 86'/%3E%3Cpath stroke-width='2.2' d='M60 32 Q72 44 78 64 M100 42 Q108 56 110 78 M140 56 Q150 70 152 92 M170 72 Q176 88 176 108'/%3E%3Cpath stroke-width='4' d='M480 30 Q420 38 360 58 Q320 72 292 96'/%3E%3Cpath stroke-width='2.2' d='M420 42 Q408 54 402 74 M380 52 Q372 66 370 88 M340 66 Q330 80 328 102 M310 82 Q304 98 304 118'/%3E%3C/g%3E%3Cg%3E%3C!-- Left side blossoms --%3E%3Ccircle cx='62' cy='34' r='4' fill='%23ffa0c0' fill-opacity='0.55'/%3E%3Ccircle cx='80' cy='52' r='5' fill='%23ffb0d0' fill-opacity='0.52'/%3E%3Ccircle cx='106' cy='46' r='4' fill='%23ff90b8' fill-opacity='0.55'/%3E%3Ccircle cx='126' cy='66' r='5' fill='%23ffa8c8' fill-opacity='0.50'/%3E%3Ccircle cx='148' cy='60' r='4' fill='%23ffb8d0' fill-opacity='0.55'/%3E%3Ccircle cx='168' cy='84' r='5' fill='%23ffa0c0' fill-opacity='0.50'/%3E%3Ccircle cx='80' cy='72' r='3.5' fill='%23ff98b8' fill-opacity='0.45'/%3E%3Ccircle cx='112' cy='82' r='4' fill='%23ffb0c8' fill-opacity='0.48'/%3E%3Ccircle cx='150' cy='98' r='3.5' fill='%23ffa8c8' fill-opacity='0.45'/%3E%3C!-- Right side blossoms --%3E%3Ccircle cx='418' cy='38' r='4' fill='%23ffa0c0' fill-opacity='0.55'/%3E%3Ccircle cx='400' cy='56' r='5' fill='%23ffb0d0' fill-opacity='0.52'/%3E%3Ccircle cx='374' cy='50' r='4' fill='%23ff90b8' fill-opacity='0.55'/%3E%3Ccircle cx='354' cy='70' r='5' fill='%23ffa8c8' fill-opacity='0.50'/%3E%3Ccircle cx='332' cy='64' r='4' fill='%23ffb8d0' fill-opacity='0.55'/%3E%3Ccircle cx='312' cy='88' r='5' fill='%23ffa0c0' fill-opacity='0.50'/%3E%3Ccircle cx='400' cy='76' r='3.5' fill='%23ff98b8' fill-opacity='0.45'/%3E%3Ccircle cx='368' cy='86' r='4' fill='%23ffb0c8' fill-opacity='0.48'/%3E%3Ccircle cx='330' cy='102' r='3.5' fill='%23ffa8c8' fill-opacity='0.45'/%3E%3C/g%3E%3C/svg%3E");
+  background-size:
+    200% 200%, 200% 200%,
+    100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%,
+    240px 60px,
+    280px 360px,
+    280px 360px,
+    100% 220px;
+  background-position:
+    0% 0%, 100% 100%,
+    0% 0%, 0% 0%, 0% 0%, 0% 0%, 0% 0%,
+    0% 100%,
+    0% 30%,
+    100% 60%,
+    0% 0%;
+  background-repeat:
+    repeat, repeat,
+    repeat, repeat, repeat, repeat, repeat,
+    repeat-x,
+    no-repeat,
+    no-repeat,
+    no-repeat;
+}
+
+/* Spring: drifting petals only */
+html[data-workshop-bg="spring"]::after {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320' viewBox='0 0 320 320'%3E%3Cellipse cx='28' cy='32' rx='3.5' ry='6' fill='%23ffa0b8' fill-opacity='0.40' transform='rotate(22 28 32)'/%3E%3Cellipse cx='148' cy='22' rx='3.5' ry='6' fill='%23f291ac' fill-opacity='0.36' transform='rotate(48 148 22)'/%3E%3Cellipse cx='276' cy='42' rx='3.5' ry='6' fill='%23ffb0c4' fill-opacity='0.38' transform='rotate(35 276 42)'/%3E%3Cellipse cx='118' cy='102' rx='3.5' ry='6' fill='%23ffa0b8' fill-opacity='0.36' transform='rotate(-22 118 102)'/%3E%3Cellipse cx='248' cy='98' rx='3.5' ry='6' fill='%23ffb0c4' fill-opacity='0.34' transform='rotate(15 248 98)'/%3E%3Cellipse cx='32' cy='156' rx='3.5' ry='6' fill='%23ffa8c0' fill-opacity='0.32' transform='rotate(28 32 156)'/%3E%3Cellipse cx='162' cy='180' rx='3.5' ry='6' fill='%23ffa0b8' fill-opacity='0.32' transform='rotate(40 162 180)'/%3E%3Cellipse cx='288' cy='192' rx='3.5' ry='6' fill='%23f0a4b8' fill-opacity='0.30' transform='rotate(22 288 192)'/%3E%3Cellipse cx='132' cy='240' rx='3.5' ry='6' fill='%23eb9bb6' fill-opacity='0.28' transform='rotate(35 132 240)'/%3E%3Cellipse cx='258' cy='256' rx='3.5' ry='6' fill='%23ffb8cc' fill-opacity='0.28' transform='rotate(25 258 256)'/%3E%3Cellipse cx='106' cy='296' rx='3.5' ry='6' fill='%23ffb0c4' fill-opacity='0.26' transform='rotate(18 106 296)'/%3E%3Cellipse cx='234' cy='304' rx='3.5' ry='6' fill='%23f0a4b8' fill-opacity='0.26' transform='rotate(32 234 304)'/%3E%3C/svg%3E");
+  background-size: 320px 320px;
+  background-position: 0 0;
+  background-repeat: repeat;
+  mix-blend-mode: normal;
+  opacity: 1;
+  animation: spring-petal-drift 127.5s linear infinite;
+}
+
+/* Loop by exactly one petal-tile (320px) so the seam is invisible. */
+@keyframes spring-petal-drift {
+  0%   { background-position: 0 0; }
+  100% { background-position: -320px 320px; }
+}
+
+/* ===== themes/summer.css ===== */
+
+/* ---- Summer: bright sky over sunflower field ---- */
+html[data-workshop-bg="summer"] {
+  color-scheme: light;
+  --bg: #cde7fa;
+  --surface: #f0faff;
+  --surface-2: #e2f0fb;
+  --surface-elevated: color-mix(in srgb, var(--surface) 92%, #fff);
+  --border: #90c2e6;
+  --text: #0a1424;
+  --muted: #3a5f7c;
+  --accent: #147ac2;
+  --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
+  --selection-bg: color-mix(in srgb, var(--accent) 18%, #c0dcf4);
+  --selection-fg: var(--text);
+  --danger: #c0321e;
+  --net-line: rgba(24, 114, 184, 0.045);
+  --ambient-a: rgba(60, 165, 230, 0.085);
+  --ambient-b: rgba(35, 120, 185, 0.065);
+  --ambient-c: rgba(80, 190, 240, 0.075);
+  --ambient-d: rgba(30, 100, 160, 0.055);
+  --shine-top: rgba(255, 255, 255, 0.55);
+  --shine-mid: rgba(120, 195, 235, 0.055);
+  --after-blend: multiply;
+  --after-opacity: 0.30;
+  --after-animation: studio-light-soft 357.75s ease-in-out infinite alternate;
+  --shadow-1: 0 3px 14px color-mix(in srgb, #000 4%, transparent);
+  --shadow-2: 0 3px 14px color-mix(in srgb, #000 6%, transparent);
+  --shadow-3: 0 14px 46px color-mix(in srgb, #000 20%, transparent);
+}
+
+html[data-workshop-bg="summer"] body::before {
+  animation: ambient-drift 408s ease-in-out infinite alternate;
+  background-image:
+    radial-gradient(ellipse 200% 130% at 5% 10%, var(--ambient-a), transparent 72%),
+    radial-gradient(ellipse 200% 130% at 95% 75%, var(--ambient-b), transparent 70%),
+    /* Crisp sky-blue zenith */
+    radial-gradient(ellipse 140% 80% at 50% 0%, color-mix(in srgb, #2a90d8 36%, transparent), transparent 65%),
+    /* Sun glow + bright disc — strong, upper right */
+    radial-gradient(ellipse 50% 38% at 80% 16%, color-mix(in srgb, #ffd040 62%, transparent), transparent 62%),
+    radial-gradient(ellipse 22% 16% at 80% 16%, color-mix(in srgb, #fff070 85%, transparent), transparent 65%),
+    radial-gradient(circle 70px at 80% 16%, color-mix(in srgb, #ffffff 95%, transparent) 0%, color-mix(in srgb, #fff4a0 90%, transparent) 60%, transparent 100%),
+    /* Horizon haze */
+    radial-gradient(ellipse 140% 28% at 50% 58%, color-mix(in srgb, #d8eeff 20%, transparent), transparent 60%),
+    /* Sunflower field — yellow ground */
+    radial-gradient(ellipse 140% 48% at 50% 100%, color-mix(in srgb, #f0c020 28%, transparent), transparent 55%),
+    /* Green stems base */
+    radial-gradient(ellipse 130% 22% at 50% 100%, color-mix(in srgb, #4a9028 30%, transparent), transparent 55%),
+    /* Sunflower field repeating tile — many small flowers covering ground */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='200' viewBox='0 0 180 200'%3E%3Cg stroke='%232e6818' stroke-width='2' fill='none' stroke-linecap='round'%3E%3Cpath d='M28 200 Q26 160 28 124'/%3E%3Cpath d='M72 200 Q74 158 72 116'/%3E%3Cpath d='M118 200 Q116 164 118 130'/%3E%3Cpath d='M160 200 Q162 162 160 122'/%3E%3C/g%3E%3Cg stroke='%23388820' stroke-width='1.4' fill='%2358a830' fill-opacity='0.55' stroke-linejoin='round'%3E%3Cpath d='M28 158 Q14 152 10 142 Q22 144 30 152 Z'/%3E%3Cpath d='M72 152 Q86 146 90 136 Q78 138 70 146 Z'/%3E%3Cpath d='M118 168 Q104 162 100 152 Q112 154 120 162 Z'/%3E%3Cpath d='M160 156 Q174 150 178 140 Q166 142 158 150 Z'/%3E%3C/g%3E%3Cg%3E%3Ccircle cx='28' cy='124' r='14' fill='%23e8a818'/%3E%3Cg fill='%23ffc830'%3E%3Cellipse cx='28' cy='108' rx='5' ry='10'/%3E%3Cellipse cx='28' cy='140' rx='5' ry='10'/%3E%3Cellipse cx='12' cy='124' rx='10' ry='5'/%3E%3Cellipse cx='44' cy='124' rx='10' ry='5'/%3E%3Cellipse cx='17' cy='113' rx='8' ry='5' transform='rotate(-45 17 113)'/%3E%3Cellipse cx='39' cy='113' rx='8' ry='5' transform='rotate(45 39 113)'/%3E%3Cellipse cx='17' cy='135' rx='8' ry='5' transform='rotate(45 17 135)'/%3E%3Cellipse cx='39' cy='135' rx='8' ry='5' transform='rotate(-45 39 135)'/%3E%3C/g%3E%3Ccircle cx='28' cy='124' r='6' fill='%236a4818'/%3E%3C/g%3E%3Cg%3E%3Ccircle cx='72' cy='116' r='13' fill='%23e8a818'/%3E%3Cg fill='%23ffc830'%3E%3Cellipse cx='72' cy='100' rx='4.5' ry='9'/%3E%3Cellipse cx='72' cy='132' rx='4.5' ry='9'/%3E%3Cellipse cx='56' cy='116' rx='9' ry='4.5'/%3E%3Cellipse cx='88' cy='116' rx='9' ry='4.5'/%3E%3Cellipse cx='62' cy='106' rx='7' ry='4.5' transform='rotate(-45 62 106)'/%3E%3Cellipse cx='82' cy='106' rx='7' ry='4.5' transform='rotate(45 82 106)'/%3E%3Cellipse cx='62' cy='126' rx='7' ry='4.5' transform='rotate(45 62 126)'/%3E%3Cellipse cx='82' cy='126' rx='7' ry='4.5' transform='rotate(-45 82 126)'/%3E%3C/g%3E%3Ccircle cx='72' cy='116' r='5.5' fill='%236a4818'/%3E%3C/g%3E%3Cg%3E%3Ccircle cx='118' cy='130' r='14' fill='%23e8a818'/%3E%3Cg fill='%23ffc830'%3E%3Cellipse cx='118' cy='114' rx='5' ry='10'/%3E%3Cellipse cx='118' cy='146' rx='5' ry='10'/%3E%3Cellipse cx='102' cy='130' rx='10' ry='5'/%3E%3Cellipse cx='134' cy='130' rx='10' ry='5'/%3E%3Cellipse cx='107' cy='119' rx='8' ry='5' transform='rotate(-45 107 119)'/%3E%3Cellipse cx='129' cy='119' rx='8' ry='5' transform='rotate(45 129 119)'/%3E%3Cellipse cx='107' cy='141' rx='8' ry='5' transform='rotate(45 107 141)'/%3E%3Cellipse cx='129' cy='141' rx='8' ry='5' transform='rotate(-45 129 141)'/%3E%3C/g%3E%3Ccircle cx='118' cy='130' r='6' fill='%236a4818'/%3E%3C/g%3E%3Cg%3E%3Ccircle cx='160' cy='122' r='12' fill='%23e8a818'/%3E%3Cg fill='%23ffc830'%3E%3Cellipse cx='160' cy='108' rx='4' ry='8'/%3E%3Cellipse cx='160' cy='136' rx='4' ry='8'/%3E%3Cellipse cx='146' cy='122' rx='8' ry='4'/%3E%3Cellipse cx='174' cy='122' rx='8' ry='4'/%3E%3C/g%3E%3Ccircle cx='160' cy='122' r='5' fill='%236a4818'/%3E%3C/g%3E%3C/svg%3E"),
+    /* Cumulus clouds across sky (multiple, smaller) */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='560' height='240' viewBox='0 0 560 240'%3E%3Cg fill='%23ffffff'%3E%3Cellipse cx='60' cy='62' rx='44' ry='14' fill-opacity='0.78'/%3E%3Cellipse cx='44' cy='58' rx='24' ry='12' fill-opacity='0.82'/%3E%3Cellipse cx='82' cy='56' rx='28' ry='12' fill-opacity='0.80'/%3E%3Cellipse cx='68' cy='50' rx='18' ry='10' fill-opacity='0.74'/%3E%3Cellipse cx='198' cy='98' rx='52' ry='15' fill-opacity='0.72'/%3E%3Cellipse cx='180' cy='94' rx='24' ry='12' fill-opacity='0.78'/%3E%3Cellipse cx='220' cy='92' rx='28' ry='12' fill-opacity='0.76'/%3E%3Cellipse cx='350' cy='62' rx='40' ry='14' fill-opacity='0.74'/%3E%3Cellipse cx='332' cy='58' rx='22' ry='11' fill-opacity='0.78'/%3E%3Cellipse cx='368' cy='58' rx='24' ry='11' fill-opacity='0.76'/%3E%3Cellipse cx='480' cy='108' rx='48' ry='14' fill-opacity='0.70'/%3E%3Cellipse cx='462' cy='104' rx='22' ry='11' fill-opacity='0.74'/%3E%3Cellipse cx='500' cy='104' rx='26' ry='11' fill-opacity='0.72'/%3E%3C/g%3E%3C/svg%3E"),
+    /* Birds (smaller flock, mid sky) */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='160' viewBox='0 0 320 160'%3E%3Cg fill='none' stroke='%23223a4a' stroke-opacity='0.65' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M40 50 Q46 44 52 50 Q58 44 64 50'/%3E%3Cpath d='M104 68 Q108 64 112 68 Q116 64 120 68'/%3E%3Cpath d='M158 48 Q164 42 170 48 Q176 42 182 48'/%3E%3Cpath d='M220 78 Q224 74 228 78 Q232 74 236 78'/%3E%3Cpath d='M276 56 Q282 50 288 56 Q294 50 300 56'/%3E%3Cpath d='M80 92 Q84 88 88 92 Q92 88 96 92'/%3E%3Cpath d='M192 100 Q196 96 200 100 Q204 96 208 100'/%3E%3C/g%3E%3C/svg%3E");
+  background-size:
+    200% 200%, 200% 200%,
+    100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%,
+    180px 200px,
+    560px 240px,
+    320px 160px;
+  background-position:
+    0% 0%, 100% 100%,
+    0% 0%, 0% 0%, 0% 0%, 0% 0%, 0% 0%, 0 0, 0 0,
+    50% 100%,
+    0% 30%,
+    0% 44%;
+  background-repeat:
+    repeat, repeat,
+    repeat, repeat, repeat, repeat, repeat, repeat, repeat,
+    repeat-x,
+    repeat-x,
+    repeat-x;
+}
+
+/* Summer: drifting clouds + butterflies */
+html[data-workshop-bg="summer"]::after {
+  background-image:
+    /* Drifting wispy clouds */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='180' viewBox='0 0 600 180'%3E%3Cg fill='%23ffffff' fill-opacity='0.50'%3E%3Cellipse cx='80' cy='42' rx='44' ry='11'/%3E%3Cellipse cx='66' cy='40' rx='20' ry='8'/%3E%3Cellipse cx='100' cy='38' rx='24' ry='9'/%3E%3Cellipse cx='280' cy='82' rx='52' ry='12'/%3E%3Cellipse cx='260' cy='78' rx='22' ry='9'/%3E%3Cellipse cx='306' cy='78' rx='26' ry='9'/%3E%3Cellipse cx='440' cy='42' rx='40' ry='11'/%3E%3Cellipse cx='420' cy='38' rx='20' ry='9'/%3E%3Cellipse cx='460' cy='38' rx='22' ry='9'/%3E%3C/g%3E%3C/svg%3E"),
+    /* Butterflies sprinkled across */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='420' viewBox='0 0 480 420'%3E%3Cg transform='translate(82 88)' opacity='0.78'%3E%3Cpath fill='%23ff7028' d='M0 0 Q-9 -8 -13 -3 Q-15 4 -7 7 Q-2 5 0 0 Z'/%3E%3Cpath fill='%23ffae50' d='M0 0 Q-7 5 -11 12 Q-9 18 -2 14 Q1 11 0 0 Z'/%3E%3Cpath fill='%23ff7028' d='M0 0 Q9 -8 13 -3 Q15 4 7 7 Q2 5 0 0 Z'/%3E%3Cpath fill='%23ffae50' d='M0 0 Q7 5 11 12 Q9 18 2 14 Q-1 11 0 0 Z'/%3E%3Cline x1='0' y1='-2' x2='0' y2='8' stroke='%23301414' stroke-width='1'/%3E%3C/g%3E%3Cg transform='translate(260 158) scale(0.85)' opacity='0.72'%3E%3Cpath fill='%231a82c8' d='M0 0 Q-9 -8 -13 -3 Q-15 4 -7 7 Q-2 5 0 0 Z'/%3E%3Cpath fill='%2360b0e0' d='M0 0 Q-7 5 -11 12 Q-9 18 -2 14 Q1 11 0 0 Z'/%3E%3Cpath fill='%231a82c8' d='M0 0 Q9 -8 13 -3 Q15 4 7 7 Q2 5 0 0 Z'/%3E%3Cpath fill='%2360b0e0' d='M0 0 Q7 5 11 12 Q9 18 2 14 Q-1 11 0 0 Z'/%3E%3C/g%3E%3Cg transform='translate(396 268) scale(0.78)' opacity='0.70'%3E%3Cpath fill='%23c83878' d='M0 0 Q-9 -8 -13 -3 Q-15 4 -7 7 Q-2 5 0 0 Z'/%3E%3Cpath fill='%23ef8aaa' d='M0 0 Q-7 5 -11 12 Q-9 18 -2 14 Q1 11 0 0 Z'/%3E%3Cpath fill='%23c83878' d='M0 0 Q9 -8 13 -3 Q15 4 7 7 Q2 5 0 0 Z'/%3E%3Cpath fill='%23ef8aaa' d='M0 0 Q7 5 11 12 Q9 18 2 14 Q-1 11 0 0 Z'/%3E%3C/g%3E%3Cg transform='translate(152 308) scale(0.72)' opacity='0.66'%3E%3Cpath fill='%23ffae50' d='M0 0 Q-9 -8 -13 -3 Q-15 4 -7 7 Q-2 5 0 0 Z'/%3E%3Cpath fill='%23ffd070' d='M0 0 Q-7 5 -11 12 Q-9 18 -2 14 Q1 11 0 0 Z'/%3E%3Cpath fill='%23ffae50' d='M0 0 Q9 -8 13 -3 Q15 4 7 7 Q2 5 0 0 Z'/%3E%3Cpath fill='%23ffd070' d='M0 0 Q7 5 11 12 Q9 18 2 14 Q-1 11 0 0 Z'/%3E%3C/g%3E%3C/svg%3E"),
+    /* Hazy horizon band */
+    linear-gradient(transparent 50%, color-mix(in srgb, #d8eeff 10%, transparent) 60%, color-mix(in srgb, #d8eeff 6%, transparent) 68%, transparent 78%);
+  background-size: 600px 180px, 480px 420px, 100% 100%;
+  background-position: 0 32%, 0 0, 0 0;
+  background-repeat: repeat-x, repeat, no-repeat;
+  mix-blend-mode: normal;
+  opacity: 1;
+  animation: summer-clouds 459s linear infinite;
+}
+
+/* Move each repeating layer by one of its own tile widths so the seam is
+   invisible; the horizon gradient stays pinned. */
+@keyframes summer-clouds {
+  0%   { background-position: 0 32%, 0 0, 0 0; }
+  100% { background-position: -600px 32%, -480px 0, 0 0; }
+}
+
+/* ===== themes/rain.css ===== */
+
+/* ---- Rainy day: light sheet rain, overcast sky, wet ground mist ---- */
+html[data-workshop-bg="rain"] {
+  color-scheme: dark;
+  --bg: #090c10;
+  --surface: #101620;
+  --surface-2: #151d28;
+  --surface-elevated: color-mix(in srgb, var(--surface) 88%, var(--bg));
+  --border: #2c3c50;
+  --text: #d8e6f3;
+  --muted: #7c96ac;
+  --accent: #6fa8d4;
+  --accent-soft: color-mix(in srgb, var(--accent) 22%, transparent);
+  --selection-bg: color-mix(in srgb, var(--accent) 26%, var(--surface));
+  --selection-fg: var(--text);
+  --danger: #f09098;
+  --net-line: rgba(140, 160, 180, 0.038);
+  --ambient-a: rgba(70, 90, 120, 0.075);
+  --ambient-b: rgba(55, 70, 100, 0.060);
+  --ambient-c: rgba(85, 105, 130, 0.052);
+  --ambient-d: rgba(60, 78, 105, 0.040);
+  --shine-top: rgba(180, 190, 205, 0.055);
+  --shine-mid: rgba(100, 115, 140, 0.038);
+  --shadow-1: 0 3px 14px color-mix(in srgb, #000 48%, transparent);
+  --shadow-2: 0 4px 18px color-mix(in srgb, #000 55%, transparent);
+  --shadow-3: 0 10px 38px color-mix(in srgb, #000 58%, transparent);
+}
+html[data-workshop-bg="rain"] body::before {
+  animation: ambient-drift 382.5s ease-in-out infinite alternate;
+  background-image:
+    /* Ambient depth */
+    radial-gradient(ellipse 130% 110% at 15% 30%, var(--ambient-a), transparent 72%),
+    radial-gradient(ellipse 110% 95% at 85% 20%, var(--ambient-b), transparent 70%),
+    radial-gradient(ellipse 140% 120% at 50% 95%, var(--ambient-c), transparent 76%),
+    radial-gradient(ellipse 100% 88% at 70% 60%, var(--ambient-d), transparent 68%),
+    /* Overcast sky blanket — grey-blue ceiling, softer */
+    linear-gradient(180deg,
+      rgba(18, 28, 45, 0.65) 0%,
+      rgba(22, 34, 52, 0.32) 38%,
+      transparent 65%
+    ),
+    /* Darker floor band — wet ground absorbs light, no warm pools */
+    linear-gradient(0deg,
+      rgba(6, 10, 16, 0.55) 0%,
+      rgba(10, 14, 22, 0.30) 22%,
+      transparent 45%
+    ),
+    /* Primary rain streaks — diagonal */
+    repeating-linear-gradient(
+      172deg,
+      transparent,
+      transparent 2.5px,
+      rgba(180, 200, 225, 0.10) 2.5px,
+      rgba(180, 200, 225, 0.10) 3px,
+      transparent 3px,
+      transparent 9px
+    ),
+    /* Secondary finer streak layer */
+    repeating-linear-gradient(
+      174deg,
+      transparent,
+      transparent 5px,
+      rgba(160, 185, 215, 0.06) 5px,
+      rgba(160, 185, 215, 0.06) 5.5px,
+      transparent 5.5px,
+      transparent 18px
+    ),
+    /* Tertiary sparse long streaks */
+    repeating-linear-gradient(
+      170deg,
+      transparent,
+      transparent 14px,
+      rgba(170, 195, 225, 0.035) 14px,
+      rgba(170, 195, 225, 0.035) 14.8px,
+      transparent 14.8px,
+      transparent 42px
+    ),
+    /* Mid-air raindrops — angled teardrops scattered (visible drop shapes) */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='280' height='280' viewBox='0 0 280 280'%3E%3Cg fill='%23c0d4e8' fill-opacity='0.42' transform='rotate(8)'%3E%3Cellipse cx='30' cy='40' rx='0.9' ry='5'/%3E%3Cellipse cx='86' cy='62' rx='1.0' ry='6'/%3E%3Cellipse cx='148' cy='28' rx='0.8' ry='5'/%3E%3Cellipse cx='208' cy='52' rx='1.0' ry='6'/%3E%3Cellipse cx='262' cy='86' rx='0.9' ry='5'/%3E%3Cellipse cx='50' cy='118' rx='0.9' ry='5'/%3E%3Cellipse cx='118' cy='130' rx='1.0' ry='6'/%3E%3Cellipse cx='180' cy='108' rx='0.8' ry='5'/%3E%3Cellipse cx='240' cy='148' rx='1.0' ry='5'/%3E%3Cellipse cx='28' cy='186' rx='0.9' ry='5'/%3E%3Cellipse cx='92' cy='200' rx='1.0' ry='6'/%3E%3Cellipse cx='158' cy='178' rx='0.8' ry='5'/%3E%3Cellipse cx='218' cy='220' rx='1.0' ry='6'/%3E%3Cellipse cx='272' cy='196' rx='0.9' ry='5'/%3E%3Cellipse cx='62' cy='248' rx='0.9' ry='5'/%3E%3Cellipse cx='130' cy='258' rx='1.0' ry='6'/%3E%3Cellipse cx='194' cy='240' rx='0.8' ry='5'/%3E%3Cellipse cx='250' cy='270' rx='0.9' ry='5'/%3E%3C/g%3E%3C/svg%3E"),
+    /* Puddle ripples on wet ground — concentric circles repeating along bottom */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='80' viewBox='0 0 320 80'%3E%3Cg fill='none' stroke='%23a8c0d8' stroke-opacity='0.55' stroke-width='0.8'%3E%3Cellipse cx='30' cy='52' rx='10' ry='3'/%3E%3Cellipse cx='30' cy='52' rx='5' ry='1.5'/%3E%3Cellipse cx='90' cy='62' rx='14' ry='4'/%3E%3Cellipse cx='90' cy='62' rx='7' ry='2'/%3E%3Cellipse cx='154' cy='48' rx='8' ry='2.5'/%3E%3Cellipse cx='208' cy='66' rx='12' ry='3.5'/%3E%3Cellipse cx='208' cy='66' rx='6' ry='1.8'/%3E%3Cellipse cx='268' cy='54' rx='10' ry='3'/%3E%3Cellipse cx='268' cy='54' rx='5' ry='1.5'/%3E%3C/g%3E%3Cg fill='%23c8d8e8' fill-opacity='0.45'%3E%3Ccircle cx='30' cy='52' r='1'/%3E%3Ccircle cx='90' cy='62' r='1.2'/%3E%3Ccircle cx='154' cy='48' r='0.8'/%3E%3Ccircle cx='208' cy='66' r='1'/%3E%3Ccircle cx='268' cy='54' r='1'/%3E%3C/g%3E%3C/svg%3E"),
+    /* Ground mist — soft pale band rising from wet ground */
+    radial-gradient(ellipse 130% 22% at 50% 100%, rgba(160, 180, 200, 0.18), transparent 60%),
+    radial-gradient(ellipse 90% 14% at 50% 100%, rgba(180, 195, 215, 0.10), transparent 70%);
+  background-size:
+    155% 155%, 145% 145%, 165% 165%, 140% 140%,
+    100% 100%,
+    100% 100%,
+    100% 100%, 100% 100%, 100% 100%,
+    280px 280px,
+    320px 80px,
+    100% 100%, 100% 100%;
+  background-position:
+    0% 0%, 100% 0%, 50% 100%, 70% 55%,
+    0 0,
+    0 100%,
+    0 0, 0 0, 0 0,
+    0 0,
+    0% 100%,
+    50% 100%, 50% 100%;
+  background-repeat:
+    repeat, repeat, repeat, repeat,
+    no-repeat,
+    no-repeat,
+    repeat, repeat, repeat,
+    repeat,
+    repeat-x,
+    no-repeat, no-repeat;
+}
+
+/* Rain: distant rain veil + soft pale horizon glow */
+html[data-workshop-bg="rain"]::after {
+  background-image:
+    /* Distant rain veil — soft pale wash on horizon */
+    radial-gradient(ellipse 120% 32% at 50% 78%, rgba(180, 200, 220, 0.10), transparent 70%),
+    /* Cool pale daylight bleed from above the cloud layer */
+    radial-gradient(ellipse 80% 24% at 50% 0%, rgba(190, 210, 230, 0.08), transparent 70%);
+  background-size: 100% 100%, 100% 100%;
+  background-position: 0 0, 0 0;
+  background-repeat: no-repeat, no-repeat;
+  mix-blend-mode: screen;
+  opacity: 1;
+  animation: none;
+}
+
+/* ===== themes/park.css ===== */
+
+/* ---- Park afternoon: dappled light, green canopy, warm air ---- */
+html[data-workshop-bg="park"] {
+  color-scheme: light;
+  --bg: #edf4e6;
+  --surface: #f5faf0;
+  --surface-2: #eef5e8;
+  --surface-elevated: color-mix(in srgb, var(--surface) 92%, #fff);
+  --border: #c0d8b0;
+  --text: #142210;
+  --muted: #4e6244;
+  --accent: #4a8b32;
+  --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
+  --selection-bg: color-mix(in srgb, var(--accent) 16%, #cce0b8);
+  --selection-fg: var(--text);
+  --danger: #a82018;
+  --net-line: rgba(40, 80, 30, 0.042);
+  --ambient-a: rgba(80, 160, 55, 0.055);
+  --ambient-b: rgba(55, 130, 40, 0.044);
+  --ambient-c: rgba(105, 185, 75, 0.048);
+  --ambient-d: rgba(140, 200, 90, 0.038);
+  --shine-top: rgba(255, 255, 255, 0.45);
+  --shine-mid: rgba(140, 200, 90, 0.040);
+  --after-blend: multiply;
+  --after-opacity: 0.22;
+  --after-animation: studio-light-soft 422.55s ease-in-out infinite alternate;
+  --shadow-1: 0 3px 14px color-mix(in srgb, #000 4%, transparent);
+  --shadow-2: 0 4px 18px color-mix(in srgb, #000 6%, transparent);
+  --shadow-3: 0 14px 46px color-mix(in srgb, #000 16%, transparent);
+}
+html[data-workshop-bg="park"] body::before {
+  animation: ambient-drift 433.5s ease-in-out infinite alternate;
+  background-image:
+    radial-gradient(ellipse 200% 130% at 5% 10%, var(--ambient-a), transparent 72%),
+    radial-gradient(ellipse 200% 130% at 95% 75%, var(--ambient-b), transparent 70%),
+    /* Afternoon sun warmth — upper right */
+    radial-gradient(ellipse 65% 55% at 88% 6%, color-mix(in srgb, #f8d860 16%, transparent), transparent 56%),
+    /* Green canopy wash from top */
+    radial-gradient(ellipse 110% 45% at 50% 0%, color-mix(in srgb, #60c030 14%, transparent), transparent 58%),
+    /* Warm grass ground */
+    radial-gradient(ellipse 130% 50% at 50% 108%, color-mix(in srgb, #78c040 16%, transparent), transparent 55%),
+    /* Dappled light — angled bands */
+    repeating-linear-gradient(
+      115deg,
+      transparent,
+      transparent 28px,
+      color-mix(in srgb, #f8f0c0 3.5%, transparent) 28px,
+      color-mix(in srgb, #f8f0c0 3.5%, transparent) 36px
+    ),
+    repeating-linear-gradient(
+      110deg,
+      transparent,
+      transparent 44px,
+      color-mix(in srgb, #d4e8a0 2.5%, transparent) 44px,
+      color-mix(in srgb, #d4e8a0 2.5%, transparent) 50px
+    ),
+    /* A single winding path line to "set" the scene (no bench/lamp clutter) */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='200' viewBox='0 0 320 200'%3E%3Cpath fill='none' stroke='%23305820' stroke-opacity='0.10' stroke-width='1.6' stroke-linecap='round' d='M-20 160 Q60 120 140 108 Q220 96 360 74'/%3E%3Cpath fill='none' stroke='%23386825' stroke-opacity='0.07' stroke-width='1.1' stroke-linecap='round' d='M40 176 Q120 146 200 140 T320 130'/%3E%3C/svg%3E"),
+    /* Midground — park bench right, flower clusters left, secondary path hint */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='320' viewBox='0 0 400 320'%3E%3C!-- Park bench right edge --%3E%3Crect x='338' y='178' width='52' height='7' rx='2.5' fill='%23305820' fill-opacity='0.16'/%3E%3Crect x='338' y='172' width='52' height='5' rx='2' fill='%23284818' fill-opacity='0.12'/%3E%3Crect x='342' y='185' width='5' height='14' rx='1.5' fill='%23305820' fill-opacity='0.13'/%3E%3Crect x='381' y='185' width='5' height='14' rx='1.5' fill='%23305820' fill-opacity='0.13'/%3E%3C!-- Shrub cluster left edge --%3E%3Cellipse cx='18' cy='195' rx='16' ry='10' fill='%23488030' fill-opacity='0.18'/%3E%3Cellipse cx='32' cy='190' rx='12' ry='8' fill='%23508838' fill-opacity='0.15'/%3E%3Ccircle cx='12' cy='186' r='6' fill='%23406828' fill-opacity='0.14'/%3E%3Ccircle cx='28' cy='183' r='5' fill='%234a7830' fill-opacity='0.12'/%3E%3C!-- Small wildflowers mid-left --%3E%3Ccircle cx='44' cy='210' r='2.5' fill='%23f0c840' fill-opacity='0.28'/%3E%3Ccircle cx='54' cy='205' r='2' fill='%23e8b830' fill-opacity='0.22'/%3E%3Ccircle cx='36' cy='218' r='2' fill='%23f8d048' fill-opacity='0.20'/%3E%3Ccircle cx='62' cy='212' r='1.8' fill='%23f0c838' fill-opacity='0.18'/%3E%3C!-- Secondary path hint across mid --%3E%3Cpath fill='none' stroke='%23406030' stroke-opacity='0.07' stroke-width='10' stroke-linecap='round' d='M0 225 Q100 210 200 215 Q300 220 400 208'/%3E%3C!-- Distant tree trunk suggestion far right --%3E%3Crect x='390' y='100' width='10' height='120' rx='4' fill='%23305020' fill-opacity='0.10'/%3E%3Cellipse cx='392' cy='95' rx='22' ry='18' fill='%23488030' fill-opacity='0.09'/%3E%3C!-- Scattered grass tufts --%3E%3Cpath fill='none' stroke='%23488030' stroke-opacity='0.14' stroke-width='1' stroke-linecap='round' d='M78 232 Q80 222 78 215'/%3E%3Cpath fill='none' stroke='%23406828' stroke-opacity='0.11' stroke-width='1' stroke-linecap='round' d='M84 235 Q87 224 85 216'/%3E%3Cpath fill='none' stroke='%23488030' stroke-opacity='0.12' stroke-width='1' stroke-linecap='round' d='M282 228 Q284 218 282 210'/%3E%3Cpath fill='none' stroke='%23406828' stroke-opacity='0.10' stroke-width='1' stroke-linecap='round' d='M290 230 Q293 220 291 213'/%3E%3C/svg%3E");
+  background-size:
+    200% 200%, 200% 200%,
+    100% 100%, 100% 100%, 100% 100%,
+    100% 100%, 100% 100%,
+    320px 200px,
+    400px 320px;
+  background-position:
+    0% 0%, 100% 100%,
+    0% 0%, 0% 0%, 0% 0%,
+    0 0, 0 0,
+    50% 99%,
+    50% 58%;
+}
+
+/* Park: bright dapple spots + birds + foreground bench/fountain/flowers */
+html[data-workshop-bg="park"]::after {
+  background-image:
+    /* Drifting sun-dapple patches — soft irregular blobs, no bright cores */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420' viewBox='0 0 420 420'%3E%3Cg fill='%23f0e090' fill-opacity='0.16'%3E%3Cellipse cx='62' cy='88' rx='34' ry='22' transform='rotate(18 62 88)'/%3E%3Cellipse cx='268' cy='128' rx='30' ry='26' transform='rotate(-12 268 128)'/%3E%3Cellipse cx='208' cy='248' rx='26' ry='20' transform='rotate(28 208 248)'/%3E%3Cellipse cx='318' cy='268' rx='32' ry='22' transform='rotate(-22 318 268)'/%3E%3Cellipse cx='158' cy='358' rx='28' ry='18' transform='rotate(10 158 358)'/%3E%3C/g%3E%3C/svg%3E"),
+    /* Birds + dragonflies (visible) */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='220' viewBox='0 0 400 220'%3E%3Cg fill='none' stroke='%2318300c' stroke-opacity='0.85' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M48 38 Q56 28 64 38 Q72 28 80 38'/%3E%3Cpath d='M148 60 Q154 52 160 60 Q166 52 172 60'/%3E%3Cpath d='M252 32 Q260 22 268 32 Q276 22 284 32'/%3E%3Cpath d='M338 72 Q344 64 350 72 Q356 64 362 72'/%3E%3Cpath d='M82 102 Q90 94 98 102 Q106 94 114 102'/%3E%3Cpath d='M218 102 Q226 92 234 102 Q242 92 250 102'/%3E%3C/g%3E%3Cg transform='translate(322 158)'%3E%3Cg fill='%23a0e0ff' fill-opacity='0.85'%3E%3Cellipse cx='-2' cy='-2' rx='12' ry='4' transform='rotate(20 -2 -2)'/%3E%3Cellipse cx='2' cy='2' rx='12' ry='4' transform='rotate(-20 2 2)'/%3E%3Cellipse cx='-2' cy='4' rx='9' ry='3' transform='rotate(40 -2 4)'/%3E%3Cellipse cx='2' cy='-4' rx='9' ry='3' transform='rotate(-40 2 -4)'/%3E%3C/g%3E%3Crect x='-1' y='-1' width='14' height='1.6' rx='0.5' fill='%23284818'/%3E%3C/g%3E%3C/svg%3E"),
+    /* Foreground band — bench + fountain + flower beds + path (much more visible) */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='220' viewBox='0 0 480 220'%3E%3C!-- Path --%3E%3Cpath fill='none' stroke='%23a8906c' stroke-opacity='0.62' stroke-width='22' stroke-linecap='round' d='M0 200 Q80 188 160 182 Q240 176 320 182 Q400 188 480 196'/%3E%3Cpath fill='none' stroke='%23c8b088' stroke-opacity='0.35' stroke-width='12' stroke-linecap='round' d='M0 200 Q80 188 160 182 Q240 176 320 182 Q400 188 480 196'/%3E%3C!-- Fountain --%3E%3Cellipse cx='240' cy='170' rx='40' ry='12' fill='%23305820' fill-opacity='0.78'/%3E%3Cellipse cx='240' cy='170' rx='40' ry='12' fill='none' stroke='%23182808' stroke-opacity='0.55' stroke-width='1.8'/%3E%3Cellipse cx='240' cy='168' rx='28' ry='8' fill='%2398c8e0' fill-opacity='0.78'/%3E%3Ccircle cx='240' cy='158' r='3' fill='%23305820' fill-opacity='0.90'/%3E%3Cline x1='240' y1='158' x2='240' y2='138' stroke='%23305820' stroke-opacity='0.85' stroke-width='2.5'/%3E%3Cellipse cx='240' cy='136' rx='9' ry='4' fill='none' stroke='%23305820' stroke-opacity='0.80' stroke-width='1.8'/%3E%3Cpath fill='none' stroke='%2380c8f0' stroke-opacity='0.85' stroke-width='2' stroke-linecap='round' d='M236 138 Q230 124 234 110 M244 138 Q250 124 246 110'/%3E%3C!-- Bench --%3E%3Cg fill='%23805020' fill-opacity='0.90' stroke='%23402810' stroke-opacity='0.70' stroke-width='1'%3E%3Crect x='378' y='168' width='80' height='8' rx='2'/%3E%3Crect x='378' y='158' width='80' height='6' rx='2'/%3E%3Crect x='384' y='176' width='6' height='18' rx='1.5'/%3E%3Crect x='446' y='176' width='6' height='18' rx='1.5'/%3E%3Crect x='378' y='132' width='4' height='32' rx='1.5'/%3E%3Crect x='454' y='132' width='4' height='32' rx='1.5'/%3E%3C/g%3E%3C!-- Flower bed left --%3E%3Cellipse cx='50' cy='184' rx='44' ry='14' fill='%23386828' fill-opacity='0.78'/%3E%3Cg%3E%3Ccircle cx='18' cy='176' r='5' fill='%23ff80a0'/%3E%3Ccircle cx='18' cy='176' r='2.2' fill='%23c03060'/%3E%3Ccircle cx='34' cy='170' r='5' fill='%23ffd060'/%3E%3Ccircle cx='34' cy='170' r='2' fill='%23c08820'/%3E%3Ccircle cx='52' cy='176' r='5' fill='%23c0a0ff'/%3E%3Ccircle cx='52' cy='176' r='2.2' fill='%237848c0'/%3E%3Ccircle cx='70' cy='172' r='5' fill='%23ffb0d0'/%3E%3Ccircle cx='70' cy='172' r='2' fill='%23c03060'/%3E%3Ccircle cx='86' cy='178' r='4' fill='%23ffe060'/%3E%3Ccircle cx='86' cy='178' r='1.8' fill='%23c08820'/%3E%3C/g%3E%3C!-- Flower bed right (around fountain) --%3E%3Cg%3E%3Ccircle cx='150' cy='192' r='5' fill='%23ff80a0'/%3E%3Ccircle cx='150' cy='192' r='2.2' fill='%23c03060'/%3E%3Ccircle cx='168' cy='196' r='4.5' fill='%23ffd060'/%3E%3Ccircle cx='168' cy='196' r='2' fill='%23c08820'/%3E%3Ccircle cx='310' cy='196' r='5' fill='%23c0a0ff'/%3E%3Ccircle cx='310' cy='196' r='2.2' fill='%237848c0'/%3E%3Ccircle cx='330' cy='194' r='4.5' fill='%23ffb0d0'/%3E%3Ccircle cx='330' cy='194' r='2' fill='%23c03060'/%3E%3C/g%3E%3C!-- Grass tufts --%3E%3Cg fill='none' stroke='%23386828' stroke-opacity='0.62' stroke-width='1.4' stroke-linecap='round'%3E%3Cpath d='M118 200 Q120 188 118 178'/%3E%3Cpath d='M124 202 Q127 188 125 178'/%3E%3Cpath d='M355 204 Q357 192 355 182'/%3E%3Cpath d='M362 206 Q364 192 362 182'/%3E%3C/g%3E%3C/svg%3E"),
+    /* Distant green canopy haze */
+    radial-gradient(ellipse 130% 24% at 50% 0%, color-mix(in srgb, #68b830 20%, transparent), transparent 60%);
+  background-size: 420px 420px, 400px 220px, 480px 220px, 100% 100%;
+  background-position: 0 0, 30% 22%, center bottom, 0 0;
+  background-repeat: repeat, repeat-x, repeat-x, no-repeat;
+  mix-blend-mode: normal;
+  opacity: 1;
+  animation: park-dapple 229.5s ease-in-out infinite alternate;
+}
+
+@keyframes park-dapple {
+  0%   { transform: translate3d(0, 0, 0); opacity: 0.75; }
+  50%  { opacity: 1.0; }
+  100% { transform: translate3d(-3%, 1%, 0); opacity: 0.85; }
+}
+
+/* Park body::after uses shared backdrop vars */

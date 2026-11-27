@@ -39,10 +39,17 @@ html[data-workshop-bg] {
   font-size: 15px;
 }
 
-/* A's light week set, for the 3 light backdrops */
+/* A's light week set, for the light backdrops (keep in step with backgrounds.css) */
 html[data-workshop-bg="linen"],
 html[data-workshop-bg="apricotfog"],
-html[data-workshop-bg="inkwell"] {
+html[data-workshop-bg="inkwell"],
+html[data-workshop-bg="paper"],
+html[data-workshop-bg="dawn"],
+html[data-workshop-bg="parchment"],
+html[data-workshop-bg="park"],
+html[data-workshop-bg="spring"],
+html[data-workshop-bg="summer"],
+html[data-workshop-bg="winter"] {
   --free: #e4f4ea;
   --free-line: #a6d9b9;
   --free-dot: #3c9d68;
@@ -59,8 +66,32 @@ html[data-workshop-bg="inkwell"] {
   --sur-ink: #7a3a06;
 }
 
+/* Studio follows the device, so on a light device it takes the light set too */
+@media (prefers-color-scheme: light) {
+  html[data-workshop-bg="default"] {
+    --free: #e4f4ea;
+    --free-line: #a6d9b9;
+    --free-dot: #3c9d68;
+    --task: #2d5bc9;
+    --on-task: #fff;
+    --warn: #9a3412;
+    --warn-bg: #fdf0e6;
+    --danger: #b91c1c;
+    /* a-build gives #0f766e, but that is only 4.6 : 1 on Apricot fog's surface and drops
+       under 4.5 once the 10 % tint sits under it; teal-800 keeps 6 : 1 or better. */
+    --ok: #115e59;
+    --sur: #fdf1cf;
+    --sur-line: #b45309;
+    --sur-ink: #7a3a06;
+  }
+}
+
 /* Linen's own muted (#786e5e) is about 4.4 : 1 on its surface (a-build.md). */
 html[data-workshop-bg="linen"] { --muted: #6e6455; }
+
+/* Winter: its blue-grey surface takes A's light red to only 4.4 : 1 inside the 10 % tint (the
+   "Won't fit" pill and error cards); red-800 keeps 5 : 1 or better. */
+html[data-workshop-bg="winter"] { --danger: #991b1b; }
 
 html[data-font-scale="sm"] { font-size: 14px; }
 html[data-font-scale="lg"] { font-size: 17px; }
@@ -244,9 +275,14 @@ details[open] > .icon-btn { background: var(--line-2); }
 }
 
 .look-panel {
-  width: 280px;
+  width: 332px;
   display: grid;
   gap: 12px;
+  /* 22 backdrops: the panel scrolls inside the window rather than running off it */
+  max-height: calc(100vh - 90px);
+  max-height: calc(100dvh - 90px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .look-row { display: grid; gap: 6px; }
@@ -256,16 +292,16 @@ details[open] > .icon-btn { background: var(--line-2); }
 }
 .look-label { font-size: 0.87rem; font-weight: 600; }
 
-.swatches { display: grid; gap: 8px; }
+.swatches { display: grid; gap: 10px; }
 .swatch-group { display: grid; gap: 4px; }
 .swatch-title { font-size: 0.8rem; color: var(--muted); }
-.swatch-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.swatch-row { display: flex; gap: 6px; flex-wrap: wrap; }
 
 .swatch {
   display: grid;
   justify-items: center;
   gap: 3px;
-  width: 56px;
+  width: 54px;
   padding: 3px 0 2px;
   border: 0;
   background: none;
@@ -1320,6 +1356,7 @@ html[data-workshop-bg] .dh.today .dh-btn b { text-decoration: underline 2px var(
   .icons { order: 6; }
   .top .pop { position: static; }
   .top .pop-panel { left: -1px; right: -1px; width: auto; }
+  .look-panel { max-height: calc(100dvh - 130px); }
 
   .panel { padding: 0 12px 16px; }
   .steps { margin: 0 -12px 16px; padding: 0; }

@@ -20,7 +20,7 @@ It suits anyone who wants that kind of lighter setup: students juggling classes 
 - **Named timetables** — Multiple profiles (e.g. “Spring term”, “Exam week”) with a dropdown switcher and JSON export/import for backup or moving between browsers.
 - **Templates** — One-click starting layouts: school-style blocks, 9–5 with lunch, short morning focus.
 - **Fit feedback** — Banner plus a short list of issues (too-wide tasks, tight totals) with buttons that jump to the right step.
-- **Accessibility & comfort** — Text size, visible focus rings, Calm motion (also follows the system setting), and 7 backgrounds in the ◐ *Look & week* panel: Dark, Galactic arch, Glasshouse and Velvet hour (dark); Linen, Apricot fog and Inkwell (light). They come from Easy Writing (`src/ui/backgrounds.css`). With no choice saved, the app uses Dark or Linen to match the device.
+- **Accessibility & comfort** — Text size, visible focus rings, Calm motion (also follows the system setting), and 22 backgrounds in the ◐ *Look & week* panel, grouped as Plain and paper, Sky and night, Places and Seasons. They come from Easy Poems (`src/ui/backgrounds.css`), which has Easy Writing's 7 plus its own; Studio follows the device's light or dark setting. With no choice saved, the app uses Dark or Linen to match the device.
 
 ## Run locally
 
@@ -53,7 +53,7 @@ Use **Export** (↓) in the header. Store the file wherever you like; **Import**
 ## Tech notes
 
 - State lives in `localStorage` under the key defined in `src/shared/constants.js`.
-- Older saves (single-day shape) are migrated to per-weekday gaps automatically. Old background ids map to the new 7 (studio and paper → Linen, midnight → Galactic arch, the rest → Dark), and the old “Flashy UI” setting is dropped.
+- Older saves (single-day shape) are migrated to per-weekday gaps automatically. Old background ids map to the new set (studio → Studio, midnight → Night garden, verdant → Deep forest, dots and minimal → Dark; paper, aurora and ocean keep their names), and the old “Flashy UI” setting is dropped.
 - No web fonts: the app uses the system font, so it works offline.
 
 ## Source layout (screaming architecture)

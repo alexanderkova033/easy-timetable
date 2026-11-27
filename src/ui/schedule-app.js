@@ -39,6 +39,7 @@ import {
   removeProfile,
   migrateToAppState,
   BACKGROUND_OPTIONS,
+  BACKGROUND_GROUPS,
   FONT_SCALES,
   resolveBackgroundId,
 } from "../app-state.js";
@@ -121,7 +122,8 @@ export function bootstrapTimetableApp() {
     root.dataset.backdropMotion = app.reduceMotion || reducedMotionQuery?.matches ? "off" : "on";
     root.dataset.calendarCompact = app.calendarCompact ? "1" : "0";
     const opt = BACKGROUND_OPTIONS.find(b => b.id === bg);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", opt?.bg ?? "#ede6d4");
+    const metaBg = opt?.scheme === "auto" && !darkQuery?.matches ? opt.lightBg : opt?.bg;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", metaBg ?? "#ede6d4");
   };
 
   const getHourHeight = () =>
@@ -2075,16 +2077,22 @@ export function bootstrapTimetableApp() {
   const renderBackgroundSwatches = () => {
     if (!els.backgroundSwatches) return;
     const shown = shownBackgroundId();
-    const group = (scheme, title) => {
-      const items = BACKGROUND_OPTIONS.filter(b => b.scheme === scheme)
+    const schemeWord = { dark: "dark", light: "light", auto: "dark or light, like your device" };
+    // Each swatch shows its own --bg with a --surface corner; Studio shows its dark and light halves.
+    const chipStyle = b =>
+      b.scheme === "auto"
+        ? `--sw-bg:linear-gradient(90deg, ${b.bg} 50%, ${b.lightBg} 50%);--sw-surface:${b.lightSurface}`
+        : `--sw-bg:${b.bg};--sw-surface:${b.surface}`;
+    els.backgroundSwatches.innerHTML = BACKGROUND_GROUPS.map(g => {
+      const items = BACKGROUND_OPTIONS.filter(b => b.group === g.id)
         .map(b => {
           const on = b.id === shown;
-          return `<button type="button" role="radio" class="swatch${on ? " active" : ""}" aria-checked="${on}" data-bg="${b.id}" title="${escapeAttr(b.blurb)}"><span class="swatch-chip" style="--sw-bg:${b.bg};--sw-surface:${b.surface}"></span><span class="swatch-name">${escapeHtml(b.label)}</span></button>`;
+          const tip = `${b.label} (${schemeWord[b.scheme]})${b.blurb ? `. ${b.blurb}` : ""}`;
+          return `<button type="button" role="radio" class="swatch${on ? " active" : ""}" aria-checked="${on}" data-bg="${b.id}" title="${escapeAttr(tip)}" aria-label="${escapeAttr(`${b.label}, ${schemeWord[b.scheme]}`)}"><span class="swatch-chip" style="${chipStyle(b)}"></span><span class="swatch-name">${escapeHtml(b.label)}</span></button>`;
         })
         .join("");
-      return `<div class="swatch-group"><span class="swatch-title">${title}</span><div class="swatch-row">${items}</div></div>`;
-    };
-    els.backgroundSwatches.innerHTML = group("dark", "Dark") + group("light", "Light");
+      return `<div class="swatch-group" role="group" aria-label="${escapeAttr(g.label)}"><span class="swatch-title">${escapeHtml(g.label)}</span><div class="swatch-row">${items}</div></div>`;
+    }).join("");
   };
 
   const renderToolbar = () => {

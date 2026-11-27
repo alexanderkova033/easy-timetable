@@ -20,8 +20,8 @@
        resolveBackgroundId in app-state.js. */
     (function () {
       var root = document.documentElement;
-      var BGS = { dark: 1, nebula: 1, glasshouse: 1, velvet: 1, linen: 1, apricotfog: 1, inkwell: 1 };
-      var OLD = { studio: "linen", paper: "linen", midnight: "nebula", aurora: "dark", verdant: "dark", ocean: "dark", dots: "dark", minimal: "dark" };
+      var BGS = { "default": 1, dark: 1, paper: 1, parchment: 1, linen: 1, inkwell: 1, apricotfog: 1, night: 1, nebula: 1, aurora: 1, velvet: 1, dusk: 1, dawn: 1, forest: 1, ocean: 1, rain: 1, glasshouse: 1, park: 1, spring: 1, summer: 1, autumn: 1, winter: 1 };
+      var OLD = { studio: "default", midnight: "night", verdant: "forest", dots: "dark", minimal: "dark" };
       var mq = function (q) { try { return window.matchMedia(q).matches; } catch (e) { return false; } };
       var bg = null, calm = false;
       try {
@@ -39,8 +39,8 @@
       root.dataset.backdropMotion = calm || mq("(prefers-reduced-motion: reduce)") ? "off" : "on";
     })();
   </script>
-  <link rel="stylesheet" href="./ui/backgrounds.css?v=4" />
-  <link rel="stylesheet" href="./ui/timetable.css?v=4" />
+  <link rel="stylesheet" href="./ui/backgrounds.css?v=5" />
+  <link rel="stylesheet" href="./ui/timetable.css?v=5" />
 </head>
 <body>
 <div class="app">
