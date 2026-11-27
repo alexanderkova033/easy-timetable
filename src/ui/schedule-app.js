@@ -13,7 +13,9 @@ import {
   formatShortPlanDay,
   normalizePlanWeekMondayISO,
   mondayISOFOrCurrentWeek,
+  toISODateOnlyLocal,
 } from "../week-plan/plan-week.js";
+import { computeWeekSurprises } from "../surprise/week-surprises.js";
 import { computeWeekPreviews, orderedWeekdayIndices } from "../week-plan/week-plan.js";
 import { buildICSWeekCalendar, formatWeekPlanPlainText } from "../export/week-export.js";
 import { computeWeekFitDiagnostics } from "../week-plan/fit-diagnostics.js";
@@ -1562,6 +1564,22 @@ export function bootstrapTimetableApp() {
     normalizePlanWeekMondayISO(els.planWeekMondayInput?.value) ??
     mondayISOFOrCurrentWeek();
 
+  /** The week's surprises (draws and saves any new picks). Map dayIdx → { block, reason }. */
+  const weekSurprisesFor = (p, order, previewsByDay, planMonday) => {
+    const r = computeWeekSurprises({
+      profile: p,
+      orderedDayIndices: order,
+      previewsByDay,
+      planMondayISO: planMonday,
+      todayISO: toISODateOnlyLocal(new Date()),
+    });
+    if (r.changed) {
+      p.surprisesByDay = r.record;
+      saveApp();
+    }
+    return r.byDay;
+  };
+
   const exportWeekICSFile = () => {
     const p = profile();
     if (!p.gapsByDay.some(d => d.length)) {
@@ -1577,8 +1595,12 @@ export function bootstrapTimetableApp() {
       planWeekMondayISO: planMonday,
       weekStartsOn: app.weekStartsOn,
     });
+    const surprisesByDay = weekSurprisesFor(p, order, previewsByDay, planMonday);
     let count = 0;
-    for (const dayIdx of order) count += previewsByDay.get(dayIdx)?.scheduled?.length ?? 0;
+    for (const dayIdx of order) {
+      count += previewsByDay.get(dayIdx)?.scheduled?.length ?? 0;
+      if (surprisesByDay.get(dayIdx)?.block) count += 1;
+    }
     if (!count) {
       window.alert("Add tasks so the preview shows placed blocks — nothing to put on a calendar yet.");
       return;
@@ -1588,6 +1610,7 @@ export function bootstrapTimetableApp() {
       orderedDayIndices: order,
       previewsByDay,
       calendarName: `${p.name} · Easy Timetable`,
+      surprisesByDay,
     });
     const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
     const a = document.createElement("a");
@@ -1614,6 +1637,7 @@ export function bootstrapTimetableApp() {
       orderedDayIndices: order,
       previewsByDay,
       profileName: p.name,
+      surprisesByDay: weekSurprisesFor(p, order, previewsByDay, planMonday),
     });
     try {
       await navigator.clipboard.writeText(text);

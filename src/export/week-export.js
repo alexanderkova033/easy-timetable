@@ -58,6 +58,7 @@ export function icsTimestampUTC(d = new Date()) {
  * @param {Map<number, import('./preview-plan.js')>} params.previewsByDay  values may be null
  * @param {string} [params.calendarName]
  * @param {number} [params.alarmMinutesBefore] display alarm N minutes before start (0 = none)
+ * @param {Map<number, { block: object | null }>} [params.surprisesByDay] from computeWeekSurprises
  */
 export function buildICSWeekCalendar(params) {
   const {
@@ -66,6 +67,7 @@ export function buildICSWeekCalendar(params) {
     previewsByDay,
     calendarName = "Easy Timetable week",
     alarmMinutesBefore = 15,
+    surprisesByDay = null,
   } = params;
   const dtStamp = icsTimestampUTC();
   const lines = [
@@ -80,7 +82,28 @@ export function buildICSWeekCalendar(params) {
   for (const dayIdx of orderedDayIndices) {
     const preview = previewsByDay.get(dayIdx);
     const dateISO = planMondayISO ? planDayISOForWeekdayIndex(planMondayISO, dayIdx) : null;
-    if (!preview?.scheduled?.length || !dateISO) continue;
+    if (!dateISO) continue;
+
+    // A surprise is a suggestion: marked as one, shown as free (not busy) time, and no alarm.
+    const surprise = surprisesByDay?.get(dayIdx)?.block;
+    if (surprise) {
+      const start = localDateTimeICSTotal(dateISO, surprise.startMinutes);
+      const end = localDateTimeICSTotal(dateISO, surprise.endMinutes);
+      if (start && end) {
+        const theme = surprise.theme ? ` · ${surprise.theme}` : "";
+        lines.push("BEGIN:VEVENT");
+        lines.push(`UID:easytt-${dateISO}-surprise-${surprise.itemId}@easy-timetable.local`);
+        lines.push(`DTSTAMP:${dtStamp}`);
+        lines.push(`DTSTART:${start}`);
+        lines.push(`DTEND:${end}`);
+        lines.push(`SUMMARY:${escapeICSValue(`Surprise: ${surprise.name}`)}`);
+        lines.push(`DESCRIPTION:${escapeICSValue(`A suggestion from your activity pool${theme}. Skip it if you like.`)}`);
+        lines.push("CATEGORIES:Surprise");
+        lines.push("TRANSP:TRANSPARENT");
+        lines.push("END:VEVENT");
+      }
+    }
+    if (!preview?.scheduled?.length) continue;
 
     for (const item of preview.scheduled) {
       seq += 1;
@@ -123,9 +146,10 @@ const DAY_SHORT_EXPORT = DAY_SHORT;
  * @param {number[]} params.orderedDayIndices
  * @param {Map<number, ReturnType<import('./preview-plan.js').buildPreviewPlan>>} params.previewsByDay
  * @param {string} [params.profileName]
+ * @param {Map<number, { block: object | null }>} [params.surprisesByDay] from computeWeekSurprises
  */
 export function formatWeekPlanPlainText(params) {
-  const { planMondayISO, orderedDayIndices, previewsByDay, profileName = "Timetable" } = params;
+  const { planMondayISO, orderedDayIndices, previewsByDay, profileName = "Timetable", surprisesByDay = null } = params;
   const parts = [];
   parts.push(`${profileName} — week preview`);
   if (planMondayISO) parts.push(`Week of (Mon): ${planMondayISO}`);
@@ -139,12 +163,15 @@ export function formatWeekPlanPlainText(params) {
       : DAY_SHORT_EXPORT[dayIdx];
     parts.push(`— ${label} —`);
 
-    if (!preview?.scheduled?.length) {
+    const surprise = surprisesByDay?.get(dayIdx)?.block;
+    const rows = (preview?.scheduled ?? []).map((t) => ({ at: t.startMinutes, text: `  • ${t.start}–${t.end}  ${t.taskName}  (${t.duration}m)` }));
+    if (surprise) {
+      rows.push({ at: surprise.startMinutes, text: `  ✦ ${surprise.start}–${surprise.end}  Surprise: ${surprise.name}  (${surprise.duration}m)` });
+    }
+    if (!rows.length) {
       parts.push("(no tasks placed)");
     } else {
-      for (const t of preview.scheduled) {
-        parts.push(`  • ${t.start}–${t.end}  ${t.taskName}  (${t.duration}m)`);
-      }
+      for (const r of rows.sort((a, b) => a.at - b.at)) parts.push(r.text);
     }
     if (preview?.unscheduled?.length) {
       parts.push("  Unscheduled:");
