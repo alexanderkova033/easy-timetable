@@ -1162,6 +1162,30 @@ export function bootstrapTimetableApp() {
     (els.blockSheetActions.querySelector("button") ?? els.blockSheetClose)?.focus({ preventScroll: true });
   };
 
+  const SURPRISE_MIN_DRAW_PX = 34;
+  /**
+   * Where a surprise is drawn (Design ruling 2). It keeps its true size when that's 34 px or more.
+   * Otherwise it is drawn 34 px tall, growing down, and up as far as down is blocked by a task or the
+   * edge of its free block; with no room either way it stays at its true size. Only the drawing changes:
+   * the tooltip, sheet and exports keep the real time.
+   */
+  const surpriseDrawBox = (sur, gaps, scheduled, startHour, hh) => {
+    const y = m => topForMinutes(m, startHour);
+    const top = y(sur.startMinutes) + 1;
+    const height = Math.max(4, ((sur.endMinutes - sur.startMinutes) / 60) * hh - 2);
+    if (height >= SURPRISE_MIN_DRAW_PX) return { top, height };
+    const gap = gaps.find(g => g.startMinutes <= sur.startMinutes && g.endMinutes >= sur.endMinutes);
+    if (!gap) return { top, height };
+    const below = scheduled.filter(t => t.startMinutes >= sur.endMinutes).map(t => t.startMinutes);
+    const above = scheduled.filter(t => t.endMinutes <= sur.startMinutes).map(t => t.endMinutes);
+    // task blocks are drawn from y(start) + 1 to y(end) - 1, so these limits leave a 1 px seam
+    const limitDown = Math.min(y(gap.endMinutes) - 1, ...below.map(y));
+    const limitUp = Math.max(y(gap.startMinutes) + 1, ...above.map(y));
+    if (limitDown - limitUp < SURPRISE_MIN_DRAW_PX - 1) return { top, height }; // no room either way (1 px of the seam may go)
+    // grow down as far as it can, then up for the rest
+    return { top: Math.max(limitUp, Math.min(top, limitDown - SURPRISE_MIN_DRAW_PX)), height: SURPRISE_MIN_DRAW_PX };
+  };
+
   const renderCalendarPreview = () => {
     const p = profile();
     const order = orderedDayIndices();
@@ -1256,8 +1280,7 @@ export function bootstrapTimetableApp() {
         const sur = surprises.get(dayIdx)?.block;
         let surpriseBlock = "";
         if (sur) {
-          const top = topForMinutes(sur.startMinutes, startHour) + 1;
-          const height = Math.max(4, ((sur.endMinutes - sur.startMinutes) / 60) * hh - 2);
+          const { top, height } = surpriseDrawBox(sur, gaps, scheduled, startHour, hh);
           const time = `${sur.start}–${sur.end}`;
           const tip = escapeAttr(`Surprise: ${sur.name} · ${time}${sur.theme ? ` · ${sur.theme}` : ""}`);
           const i = addBlock({ kind: "surprise", dayIdx, dayISO, name: sur.name, start: sur.start, end: sur.end, startMinutes: sur.startMinutes, endMinutes: sur.endMinutes, note: `A suggestion from your ideas${sur.theme ? ` · ${sur.theme}` : ""}` });
@@ -1526,11 +1549,48 @@ export function bootstrapTimetableApp() {
   const addIdeasMenuHtml = () =>
     `<details class="pop add-ideas"><summary class="btn">Add 3 ideas ▾</summary><div class="pop-panel menu" role="menu" aria-label="Add 3 ideas"><button type="button" role="menuitem" class="menu-item" data-add-ideas="random">Random</button><button type="button" role="menuitem" class="menu-item" data-add-ideas="similar">Like mine</button></div></details>`;
 
-  const askNewTag = () => {
-    const raw = window.prompt("New tag (one word, e.g. chess):", "");
-    const tag = raw == null ? null : normalizeTags([raw])[0];
-    if (tag && !allTags().includes(tag)) extraTags.push(tag);
-    return tag ?? null;
+  /**
+   * "+ tag" turns into a text field inside the chip. Enter (or leaving the field with text in it)
+   * adds the tag, normalised the way the engine does, and selects it; Esc, or leaving it empty, cancels.
+   */
+  const startInlineTag = (newBtn, attr, set, rerender) => {
+    const wrap = document.createElement("span");
+    wrap.className = "chip chip-sm chip-add chip-editing";
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "tag-input";
+    input.maxLength = 24;
+    input.placeholder = "new tag";
+    input.setAttribute("aria-label", "New tag: type it, then Enter");
+    input.setAttribute("data-tag-input", attr);
+    wrap.appendChild(input);
+    newBtn.replaceWith(wrap);
+    input.focus();
+    let done = false;
+    const finish = add => {
+      if (done) return;
+      done = true;
+      const tag = add ? normalizeTags([input.value])[0] : null;
+      if (tag) {
+        if (!allTags().includes(tag)) extraTags.push(tag);
+        set.add(tag);
+      }
+      rerender();
+      const sel = tag ? `[${attr}="${CSS.escape(tag)}"]` : `[${attr}-new]`;
+      document.querySelector(sel)?.focus();
+    };
+    input.addEventListener("keydown", event => {
+      if (event.key === "Enter") {
+        event.preventDefault(); // don't submit the idea form
+        event.stopPropagation(); // nor save the theme popover
+        finish(true);
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation(); // Esc closes the field, not the popover around it
+        finish(false);
+      }
+    });
+    input.addEventListener("blur", () => finish(input.value.trim() !== ""));
   };
 
   const minutesFrom = (minEl, maxEl, fallbackMin, fallbackMax) => {
@@ -1943,6 +2003,7 @@ export function bootstrapTimetableApp() {
       if (id) els.ideaList?.querySelector(`[data-idea-edit="${CSS.escape(id)}"]`)?.focus();
       return true;
     }
+    if (t.closest("[data-tag-input]")) return true;
     // Tag chips: the composer, the row being edited, and the theme popover each keep their own set.
     const chipSets = [
       ["data-idea-tag", () => composerTags, () => (els.ideaTags.innerHTML = tagChipsHtml(composerTags, "data-idea-tag")), els.ideaTags],
@@ -1957,20 +2018,15 @@ export function bootstrapTimetableApp() {
       const chip = newBtn ? null : t.closest(`[${attr}]`);
       if (!newBtn && !chip) continue;
       const set = getSet();
-      let focusTag;
       if (newBtn) {
-        const tag = askNewTag();
-        if (tag) set.add(tag);
-        focusTag = tag;
-      } else {
-        const tag = chip.getAttribute(attr);
-        if (set.has(tag)) set.delete(tag);
-        else set.add(tag);
-        focusTag = tag;
+        startInlineTag(newBtn, attr, set, rerender);
+        return true;
       }
+      const tag = chip.getAttribute(attr);
+      if (set.has(tag)) set.delete(tag);
+      else set.add(tag);
       rerender();
-      const sel = focusTag ? `[${attr}="${CSS.escape(focusTag)}"]` : `[${attr}-new]`;
-      document.querySelector(sel)?.focus();
+      document.querySelector(`[${attr}="${CSS.escape(tag)}"]`)?.focus();
       return true;
     }
     return false;
