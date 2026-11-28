@@ -5,7 +5,7 @@ import {
   clamp,
 } from "../shared/constants.js";
 import { toTime, formatDuration } from "../shared/time.js";
-import { totalGapMinutes, totalTaskMin, totalTaskMax } from "../shared/aggregates.js";
+import { totalGapMinutes } from "../shared/aggregates.js";
 import { normalizeGaps } from "../gaps/gap-rules.js";
 import { normalizeTaskDeadline } from "../tasks/task-deadlines.js";
 import {
@@ -33,6 +33,7 @@ import { summarizeWeekSurprises, recentThemes, tagChoices } from "../surprise/su
 import { computeWeekPreviews, orderedWeekdayIndices } from "../week-plan/week-plan.js";
 import { buildICSWeekCalendar, formatWeekPlanPlainText } from "../export/week-export.js";
 import { computeWeekFitDiagnostics } from "../week-plan/fit-diagnostics.js";
+import { allocateWeek } from "../tasks/weekly-tasks.js";
 import {
   loadAppState,
   persistAppState,
@@ -46,6 +47,7 @@ import {
   resolveBackgroundId,
 } from "../app-state.js";
 import { escapeHtml } from "../platform/dom-escape.js";
+import { createTaskUi } from "./task-ui.js";
 
 const escapeAttr = s =>
   String(s)
@@ -69,7 +71,6 @@ import {
   SHARE_HASH_PREFIX,
   MAX_SHARE_URL_CHARS,
 } from "../platform/share-link.js";
-import { normalizeRepeatWeekdays } from "../tasks/task-deadlines.js";
 
 const DAY_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const DAY_LONG = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -97,6 +98,8 @@ export function bootstrapTimetableApp() {
   const editingGaps = () => profile().gapsByDay[activeEditDay];
 
   const cloneGaps = gaps => gaps.map(g => ({ ...g }));
+  // Task ids are numbers in older saves and may be strings in imported ones; data attributes are strings.
+  const taskIdFrom = raw => profile().tasks.find(t => String(t.id) === String(raw))?.id;
   const cloneTasks = tasks => tasks.map(t => ({ ...t }));
 
   const pushUndo = entry => {
@@ -139,14 +142,40 @@ export function bootstrapTimetableApp() {
     document.documentElement.dataset.reduceMotion === "1" || !!reducedMotionQuery?.matches;
   const scrollBehavior = () => (prefersReducedMotion() ? "auto" : "smooth");
 
-  const weekDiagnostics = () =>
-    computeWeekFitDiagnostics({
-      gapsByDay: profile().gapsByDay,
-      tasks: profile().tasks,
-      keepBuffer: profile().keepBuffer,
-      planWeekMondayISO: app.planWeekMonday,
-      generationStyle: profile().generationStyle,
+  /**
+   * The week as the app plans it: allocateWeek() picks each weekly-amount task's days and sessions,
+   * then the preview places those sessions in the gaps. Every view of the week goes through here
+   * (the preview, the week check, the status, exports, surprises, "next up").
+   */
+  const planWeek = (p = profile(), planMonday = normalizePlanWeekMondayISO(app.planWeekMonday) ?? mondayISOFOrCurrentWeek()) => {
+    const allocation = allocateWeek({ gapsByDay: p.gapsByDay, tasks: p.tasks, keepBuffer: p.keepBuffer, planMondayISO: planMonday });
+    const week = computeWeekPreviews({
+      gapsByDay: p.gapsByDay,
+      tasks: p.tasks,
+      generationStyle: p.generationStyle,
+      keepBuffer: p.keepBuffer,
+      planWeekMondayISO: planMonday,
+      weekStartsOn: app.weekStartsOn,
+      tasksByDay: allocation.tasksByDay,
     });
+    return { ...week, planMonday, allocation };
+  };
+
+  const weekDiagnostics = () => {
+    const p = profile();
+    const { allocation } = planWeek(p);
+    return {
+      ...computeWeekFitDiagnostics({
+        gapsByDay: p.gapsByDay,
+        tasks: p.tasks,
+        keepBuffer: p.keepBuffer,
+        planWeekMondayISO: app.planWeekMonday,
+        generationStyle: p.generationStyle,
+        tasksByDay: allocation.tasksByDay,
+      }),
+      unallocated: allocation.unallocated,
+    };
+  };
 
   const els = {
     stepButtons: [...document.querySelectorAll(".step-btn")],
@@ -161,8 +190,9 @@ export function bootstrapTimetableApp() {
     gapList: document.getElementById("gapList"),
     taskForm: document.getElementById("taskForm"),
     taskName: document.getElementById("taskName"),
-    taskMin: document.getElementById("taskMin"),
-    taskMax: document.getElementById("taskMax"),
+    taskTokens: document.getElementById("taskTokens"),
+    tokPop: document.getElementById("tokPop"),
+    taskModelNote: document.getElementById("taskModelNote"),
     taskMessage: document.getElementById("taskMessage"),
     taskList: document.getElementById("taskList"),
     taskCountMeta: document.getElementById("taskCountMeta"),
@@ -200,8 +230,6 @@ export function bootstrapTimetableApp() {
     weekStrip: document.getElementById("weekStrip"),
     taskSubmitBtn: document.getElementById("taskSubmitBtn"),
     cancelTaskEditBtn: document.getElementById("cancelTaskEditBtn"),
-    taskDeadline: document.getElementById("taskDeadline"),
-    taskDeadlineClear: document.getElementById("taskDeadlineClear"),
     calendarShell: document.getElementById("calendarShell"),
     calendarScrollHint: document.getElementById("calendarScrollHint"),
     calendarCompactToggle: document.getElementById("calendarCompactToggle"),
@@ -225,8 +253,6 @@ export function bootstrapTimetableApp() {
     onboardingStartStep1: document.getElementById("onboardingStartStep1"),
     onboardingDontShow: document.getElementById("onboardingDontShow"),
     stepNavAnchor: document.getElementById("stepNavAnchor"),
-    taskRepeatChips: document.getElementById("taskRepeatChips"),
-    taskRepeatAllBtn: document.getElementById("taskRepeatAllBtn"),
     nextUpCard: document.getElementById("nextUpCard"),
     nextUpText: document.getElementById("nextUpText"),
     notifyNextBtn: document.getElementById("notifyNextBtn"),
@@ -356,7 +382,8 @@ export function bootstrapTimetableApp() {
     if (!hasGaps && !taskCount) return "waiting";
     if (!hasGaps) return "need-gaps";
     if (!taskCount) return "need-tasks";
-    if (info.impossible.length || info.minNeed > info.usable || info.unplaced.length) return "error";
+    // A session that finds no day (allocateWeek's unallocated) also means the plan won't fit.
+    if (info.impossible.length || info.minNeed > info.usable || info.unplaced.length || info.unallocated.length) return "error";
     if (info.maxNeed > info.usable) return "warning";
     return "success";
   };
@@ -373,8 +400,9 @@ export function bootstrapTimetableApp() {
     // zoom (not transform) so the zoomed grid takes real space and scrolls inside its card.
     const grid = els.calendarGrid;
     if (grid) grid.style.zoom = calendarZoom === 1 ? "" : String(calendarZoom);
-    if (els.calendarZoomLabel)
-      els.calendarZoomLabel.textContent = `${Math.round(calendarZoom * 100)}%`;
+    const pct = `${Math.round(calendarZoom * 100)}%`;
+    if (els.calendarZoomLabel) els.calendarZoomLabel.textContent = pct;
+    document.querySelectorAll("[data-zoom-mirror]").forEach(el => (el.textContent = pct));
   };
 
   const setActiveStep = step => {
@@ -393,66 +421,6 @@ export function bootstrapTimetableApp() {
     renderHeroForStep(step);
     renderContinueRow();
     saveApp();
-  };
-
-  const state = {
-    editingTaskId: null,
-  };
-
-  const renderTaskRepeatChips = () => {
-    if (!els.taskRepeatChips) return;
-    els.taskRepeatChips.innerHTML = DAY_SHORT.map(
-      (label, idx) =>
-        `<button type="button" class="chip active" data-repeat-dow="${idx}" aria-pressed="true">${label}</button>`,
-    ).join("");
-  };
-
-  const readRepeatWeekdaysFromUi = () => {
-    const chips = els.taskRepeatChips?.querySelectorAll("[data-repeat-dow]");
-    if (!chips?.length) return null;
-    const on = [...chips]
-      .filter(c => c.classList.contains("active"))
-      .map(c => Number(c.dataset.repeatDow))
-      .sort((a, b) => a - b);
-    if (on.length === 7) return null;
-    return on;
-  };
-
-  const setRepeatWeekdaysAll = () => {
-    els.taskRepeatChips?.querySelectorAll("[data-repeat-dow]").forEach(c => {
-      c.classList.add("active");
-      c.setAttribute("aria-pressed", "true");
-    });
-  };
-
-  const setRepeatWeekdaysFromTask = task => {
-    const rw = normalizeRepeatWeekdays(task?.repeatWeekdays);
-    els.taskRepeatChips?.querySelectorAll("[data-repeat-dow]").forEach(c => {
-      const idx = Number(c.dataset.repeatDow);
-      const on = rw == null || rw.includes(idx);
-      c.classList.toggle("active", on);
-      c.setAttribute("aria-pressed", on ? "true" : "false");
-    });
-  };
-
-  const resetTaskComposer = () => {
-    state.editingTaskId = null;
-    if (els.cancelTaskEditBtn) els.cancelTaskEditBtn.hidden = true;
-    if (els.taskSubmitBtn) els.taskSubmitBtn.textContent = "Add task";
-    if (els.taskDeadline) els.taskDeadline.value = "";
-    setRepeatWeekdaysAll();
-  };
-
-  const taskDueCaption = task => {
-    const iso = normalizeTaskDeadline(task?.deadline);
-    if (!iso) return "";
-    return `Due ${formatShortPlanDay(iso)}`;
-  };
-
-  const taskRepeatCaption = task => {
-    const rw = normalizeRepeatWeekdays(task?.repeatWeekdays);
-    if (!rw) return "";
-    return ` · ${rw.map(i => DAY_SHORT[i]).join(", ")}`;
   };
 
   const DAY_TIMELINE_TOTAL_HEIGHT = 24 * HOUR_HEIGHT;
@@ -838,93 +806,6 @@ export function bootstrapTimetableApp() {
       .join("");
   };
 
-  const addTask = () => {
-    const name = els.taskName.value.trim();
-    let min = Number(els.taskMin.value);
-    let max = Number(els.taskMax.value);
-
-    if (!name) {
-      setMessage(els.taskMessage, "Give the task a name.", "error");
-      return;
-    }
-    if (Number.isNaN(min) || Number.isNaN(max)) {
-      setMessage(els.taskMessage, "Enter valid time values.", "error");
-      return;
-    }
-
-    min = clamp(Math.round(min / 5) * 5, 5, 360);
-    max = clamp(Math.round(max / 5) * 5, 5, 360);
-    if (min > max) [min, max] = [max, min];
-
-    const deadlineRaw = els.taskDeadline?.value?.trim() ?? "";
-    const deadline = normalizeTaskDeadline(deadlineRaw);
-    const repeatSel = readRepeatWeekdaysFromUi();
-    if (repeatSel && repeatSel.length === 0) {
-      setMessage(els.taskMessage, "Pick at least one weekday, or tap All days.", "error");
-      return;
-    }
-
-    if (state.editingTaskId != null) {
-      const task = profile().tasks.find(t => t.id === state.editingTaskId);
-      if (!task) {
-        resetTaskComposer();
-        return;
-      }
-      pushUndo({ kind: "tasks", tasks: cloneTasks(profile().tasks) });
-      task.name = name;
-      task.min = min;
-      task.max = max;
-      task.average = Math.round((min + max) / 2);
-      if (deadline) task.deadline = deadline;
-      else delete task.deadline;
-      if (repeatSel?.length) task.repeatWeekdays = repeatSel;
-      else delete task.repeatWeekdays;
-      els.taskName.value = "";
-      clearMessage(els.taskMessage);
-      resetTaskComposer();
-      refreshEverything();
-      return;
-    }
-
-    const newTask = {
-      id: createTaskId(),
-      name,
-      min,
-      max,
-      average: Math.round((min + max) / 2),
-    };
-    if (deadline) newTask.deadline = deadline;
-    if (repeatSel?.length) newTask.repeatWeekdays = repeatSel;
-    profile().tasks.push(newTask);
-
-    els.taskName.value = "";
-    clearMessage(els.taskMessage);
-    refreshEverything();
-  };
-
-  const editTask = id => {
-    const task = profile().tasks.find(t => t.id === id);
-    if (!task) return;
-    state.editingTaskId = id;
-    els.taskName.value = task.name;
-    els.taskMin.value = String(task.min);
-    els.taskMax.value = String(task.max);
-    if (els.taskDeadline) els.taskDeadline.value = task.deadline ?? "";
-    setRepeatWeekdaysFromTask(task);
-    if (els.cancelTaskEditBtn) els.cancelTaskEditBtn.hidden = false;
-    if (els.taskSubmitBtn) els.taskSubmitBtn.textContent = "Save task";
-    setActiveStep(2);
-    window.scrollTo({ top: 0, behavior: scrollBehavior() });
-    els.taskName.focus();
-  };
-
-  const removeTask = id => {
-    pushUndo({ kind: "tasks", tasks: cloneTasks(profile().tasks) });
-    profile().tasks = profile().tasks.filter(task => task.id !== id);
-    if (state.editingTaskId === id) resetTaskComposer();
-    refreshEverything();
-  };
-
   const moveTask = (fromIndex, toIndex) => {
     if (
       fromIndex < 0 ||
@@ -942,34 +823,6 @@ export function bootstrapTimetableApp() {
     refreshEverything();
   };
 
-  const renderTaskMeta = () => {
-    if (els.taskCountMeta) els.taskCountMeta.textContent = profile().tasks.length ? String(profile().tasks.length) : "";
-  };
-
-  const renderTasks = () => {
-    if (!profile().tasks.length) {
-      els.taskList.innerHTML = '<div class="empty"><p>No tasks yet. Add one above.</p></div>';
-      return;
-    }
-
-    els.taskList.innerHTML = profile().tasks
-      .map(
-        task => `
-      <div class="row">
-        <span class="row-main">${escapeHtml(task.name)}<small>${formatDuration(task.min)}–${formatDuration(
-          task.max,
-        )} per session${task.deadline ? ` · ${escapeHtml(taskDueCaption(task))}` : ""}${escapeHtml(
-          taskRepeatCaption(task),
-        )}</small></span>
-        <span class="row-actions">
-          <button type="button" class="btn btn-sm" data-task-edit="${task.id}">Edit</button>
-          <button type="button" class="btn btn-sm danger" data-task-delete="${task.id}">Delete</button>
-        </span>
-      </div>`,
-      )
-      .join("");
-  };
-
   const renderPriorityList = () => {
     const tasks = profile().tasks;
     if (!tasks.length) {
@@ -983,9 +836,7 @@ export function bootstrapTimetableApp() {
         (task, index) => `
       <div class="row priority-item" draggable="true" data-priority-id="${task.id}">
         <span class="rank">${index + 1}</span>
-        <span class="row-main">${escapeHtml(task.name)}<small>${formatDuration(task.min)}–${formatDuration(task.max)}${
-          task.deadline ? ` · ${escapeHtml(taskDueCaption(task))}` : ""
-        }</small></span>
+        <span class="row-main">${escapeHtml(task.name)}<small>${escapeHtml(taskUi.priorityCaption(task))}</small></span>
         <span class="row-actions">
           <button type="button" class="arw" data-priority-up="${index}" ${
             index === 0 ? "disabled" : ""
@@ -1005,7 +856,22 @@ export function bootstrapTimetableApp() {
     const p = profile();
     const gapCount = p.gapsByDay.some(d => d.length) ? 1 : 0;
     const taskCount = p.tasks.length;
-    renderFitIssuesList(buildFitIssues(weekDiagnostics(), { gapCount, taskCount }));
+    const info = weekDiagnostics();
+    let issues = buildFitIssues(info, { gapCount, taskCount });
+    // Sessions allocateWeek found no day for: one card per task, and no "Looks workable" beside them,
+    // so the cards agree with the status pill and the Not placed list.
+    if (info.unallocated.length) {
+      issues = [
+        ...info.unallocated.map(u => ({
+          severity: "error",
+          message: `“${u.name}”: ${u.missing} session${u.missing === 1 ? "" : "s"} of ${formatDuration(u.size)} found no day with room this week. Raise its priority, change its split or time of day, or add free time.`,
+          fixStep: 1,
+          fixLabel: "Edit free time",
+        })),
+        ...issues.filter(i => i.severity !== "success"),
+      ];
+    }
+    renderFitIssuesList(issues);
   };
 
   // At most 3 issues before "Show N more", so the week preview stays near the top (Design review item 7).
@@ -1077,6 +943,10 @@ export function bootstrapTimetableApp() {
 
   const topForMinutes = (minutes, startHour) =>
     ((minutes - startHour * 60) / 60) * getHourHeight();
+
+  // The last planned week, for the task rows' split labels and meters.
+  let lastAllocation = null;
+  let lastPreviews = null;
 
   // Phone: the preview shows one day at a time (a-build.md, step 3). null = not picked yet.
   let previewDay = null;
@@ -1200,14 +1070,9 @@ export function bootstrapTimetableApp() {
     const order = orderedDayIndices();
     const planMonday =
       normalizePlanWeekMondayISO(app.planWeekMonday) ?? mondayISOFOrCurrentWeek();
-    const { previewsByDay } = computeWeekPreviews({
-      gapsByDay: p.gapsByDay,
-      tasks: p.tasks,
-      generationStyle: p.generationStyle,
-      keepBuffer: p.keepBuffer,
-      planWeekMondayISO: planMonday,
-      weekStartsOn: app.weekStartsOn,
-    });
+    const { previewsByDay, allocation } = planWeek(p, planMonday);
+    lastAllocation = allocation;
+    lastPreviews = previewsByDay;
 
     closeBlockSheet();
     closeThemePop();
@@ -1367,14 +1232,27 @@ export function bootstrapTimetableApp() {
     const notPlaced = order.flatMap(dayIdx =>
       (previewsByDay.get(dayIdx)?.unscheduled ?? []).map(task => ({ day: DAY_SHORT[dayIdx], dayIdx, task })),
     );
-    if (!notPlaced.length) {
+    // Sessions allocateWeek found no day for: "Spanish · 1 session of 45m doesn't fit".
+    const unallocated = allocation.unallocated;
+    const unallocatedRows = unallocated.map(
+      u => `
+          <div class="row">
+            <span class="row-main">${escapeHtml(u.name)} · ${u.missing} session${u.missing === 1 ? "" : "s"} of ${formatDuration(u.size)} ${u.missing === 1 ? "doesn't" : "don't"} fit</span>
+            <span class="row-actions">
+              <button type="button" class="btn btn-sm" data-raise-priority="${escapeAttr(u.taskId)}">Raise priority</button>
+              <button type="button" class="btn btn-sm" data-edit-gaps-day="${activeEditDay}">Edit free time</button>
+            </span>
+          </div>`,
+    );
+    if (!notPlaced.length && !unallocated.length) {
       els.unscheduledList.innerHTML = "";
       return;
     }
 
     // "Not placed (N)" (Design 6c fix B).
     els.unscheduledList.innerHTML =
-      `<h4 class="list-title">Not placed (${notPlaced.length})</h4>` +
+      `<h4 class="list-title">Not placed (${notPlaced.length + unallocated.length})</h4>` +
+      unallocatedRows.join("") +
       notPlaced
         .map(
           ({ day, dayIdx, task }) => `
@@ -1443,14 +1321,7 @@ export function bootstrapTimetableApp() {
     const now = new Date();
     const dow = now.getDay();
     const weekdayIndex = dow === 0 ? 6 : dow - 1;
-    const { previewsByDay } = computeWeekPreviews({
-      gapsByDay: p.gapsByDay,
-      tasks: p.tasks,
-      generationStyle: p.generationStyle,
-      keepBuffer: p.keepBuffer,
-      planWeekMondayISO: todayMonday,
-      weekStartsOn: app.weekStartsOn,
-    });
+    const { previewsByDay } = planWeek(p, todayMonday);
     const preview = previewsByDay.get(weekdayIndex);
     if (!preview?.scheduled?.length) {
       card.hidden = true;
@@ -2042,6 +1913,31 @@ export function bootstrapTimetableApp() {
     return false;
   };
 
+  const taskUi = createTaskUi({
+    els,
+    profile,
+    planWeek: p => planWeek(p),
+    refresh: () => refreshEverything(),
+    pushUndo,
+    setActiveStep,
+    showTasksTab: () => setTaskTab("tasks"),
+    setMessage,
+    clearMessage,
+    escapeHtml,
+    escapeAttr,
+    scrollBehavior,
+  });
+
+  // "Tasks now use a weekly amount. Check yours →", once, after old tasks were migrated (length.md).
+  const renderTaskModelNote = () => {
+    if (els.taskModelNote) els.taskModelNote.hidden = !profile().taskModelNote;
+  };
+  const dismissTaskModelNote = () => {
+    profile().taskModelNote = false;
+    renderTaskModelNote();
+    saveApp();
+  };
+
   const refreshEverything = () => {
     renderHeroForStep(profile().activeStep || 1);
     renderContinueRow();
@@ -2052,8 +1948,9 @@ export function bootstrapTimetableApp() {
     renderGaps();
     renderTimeline();
     renderBulkApplyBar();
-    renderTasks();
-    renderTaskMeta();
+    taskUi.renderComposer();
+    taskUi.renderTasks();
+    renderTaskModelNote();
     renderPriorityList();
     renderIdeasTab();
     renderSurpriseCard();
@@ -2087,13 +1984,14 @@ export function bootstrapTimetableApp() {
     const shown = shownBackgroundId();
     const schemeWord = { dark: "dark", light: "light", auto: "dark or light, like your device" };
     // Each swatch is a small scene of the real backdrop (swatch-art.js); until that paints, its flat colour.
+    // Studio, which follows the device, shows its dark and light halves split on the diagonal.
     const chipStyle = b => `background-color:${b.scheme === "auto" && !darkQuery?.matches ? b.lightBg : b.bg}`;
     els.backgroundSwatches.innerHTML = BACKGROUND_GROUPS.map(g => {
       const items = BACKGROUND_OPTIONS.filter(b => b.group === g.id)
         .map(b => {
           const on = b.id === shown;
           const tip = `${b.label} (${schemeWord[b.scheme]})${b.blurb ? `. ${b.blurb}` : ""}`;
-          return `<button type="button" role="radio" class="swatch${on ? " active" : ""}" aria-checked="${on}" data-bg="${b.id}" title="${escapeAttr(tip)}" aria-label="${escapeAttr(`${b.label}, ${schemeWord[b.scheme]}`)}"><span class="swatch-chip" style="${chipStyle(b)}"><span class="swatch-scene" data-scene="${b.id}"></span></span><span class="swatch-name">${escapeHtml(b.label)}</span></button>`;
+          return `<button type="button" role="radio" class="swatch${on ? " active" : ""}" aria-checked="${on}" data-bg="${b.id}" title="${escapeAttr(tip)}" aria-label="${escapeAttr(`${b.label}, ${schemeWord[b.scheme]}`)}"><span class="swatch-chip" style="${chipStyle(b)}"><span class="swatch-scene" data-scene="${b.id}"></span>${b.scheme === "auto" ? `<span class="swatch-scene swatch-scene-light" data-scene="${b.id}@light"></span>` : ""}</span><span class="swatch-name">${escapeHtml(b.label)}</span></button>`;
         })
         .join("");
       return `<div class="swatch-group" role="group" aria-label="${escapeAttr(g.label)}"><span class="swatch-title">${escapeHtml(g.label)}</span><div class="swatch-row">${items}</div></div>`;
@@ -2181,14 +2079,7 @@ export function bootstrapTimetableApp() {
       return;
     }
     const planMonday = currentPlanMondayOrDefault();
-    const { orderedDayIndices: order, previewsByDay } = computeWeekPreviews({
-      gapsByDay: p.gapsByDay,
-      tasks: p.tasks,
-      generationStyle: p.generationStyle,
-      keepBuffer: p.keepBuffer,
-      planWeekMondayISO: planMonday,
-      weekStartsOn: app.weekStartsOn,
-    });
+    const { orderedDayIndices: order, previewsByDay } = planWeek(p, planMonday);
     const surprisesByDay = weekSurprisesFor(p, order, previewsByDay, planMonday);
     let count = 0;
     for (const dayIdx of order) {
@@ -2218,14 +2109,7 @@ export function bootstrapTimetableApp() {
   const copyWeekPlanText = async () => {
     const p = profile();
     const planMonday = currentPlanMondayOrDefault();
-    const { orderedDayIndices: order, previewsByDay } = computeWeekPreviews({
-      gapsByDay: p.gapsByDay,
-      tasks: p.tasks,
-      generationStyle: p.generationStyle,
-      keepBuffer: p.keepBuffer,
-      planWeekMondayISO: planMonday,
-      weekStartsOn: app.weekStartsOn,
-    });
+    const { orderedDayIndices: order, previewsByDay } = planWeek(p, planMonday);
     const text = formatWeekPlanPlainText({
       planMondayISO: planMonday,
       orderedDayIndices: order,
@@ -2353,6 +2237,13 @@ export function bootstrapTimetableApp() {
 
       if (onIdeaClick(event)) return;
 
+      // Phone: the Export menu stands in for the week card's .ics, Copy text and zoom buttons.
+      const menuClick = event.target.closest("[data-menu-click]");
+      if (menuClick) {
+        document.getElementById(menuClick.dataset.menuClick)?.click();
+        return;
+      }
+
       const blockEl = event.target.closest("#calendarGrid [data-block]");
       if (blockEl) {
         openBlockSheet(Number(blockEl.dataset.block), blockEl);
@@ -2397,19 +2288,19 @@ export function bootstrapTimetableApp() {
 
       const taskDelete = event.target.closest("[data-task-delete]");
       if (taskDelete) {
-        removeTask(Number(taskDelete.dataset.taskDelete));
+        taskUi.removeTask(taskIdFrom(taskDelete.dataset.taskDelete));
         return;
       }
 
       const taskEditBtn = event.target.closest("[data-task-edit]");
       if (taskEditBtn) {
-        editTask(Number(taskEditBtn.dataset.taskEdit));
+        taskUi.editTask(taskIdFrom(taskEditBtn.dataset.taskEdit));
         return;
       }
 
       const raisePri = event.target.closest("[data-raise-priority]");
       if (raisePri) {
-        const id = Number(raisePri.dataset.raisePriority);
+        const id = taskIdFrom(raisePri.dataset.raisePriority);
         const idx = profile().tasks.findIndex(t => t.id === id);
         if (idx > 0) moveTask(idx, 0);
         return;
@@ -2464,11 +2355,24 @@ export function bootstrapTimetableApp() {
     });
 
     if (els.dayTimelineTrack) bindDayTimelineTrack(els.dayTimelineTrack);
+    taskUi.bind();
+    els.taskModelNote?.addEventListener("click", event => {
+      if (event.target.closest("[data-note-dismiss]")) {
+        dismissTaskModelNote();
+        return;
+      }
+      if (event.target.closest("[data-note-go]")) {
+        dismissTaskModelNote();
+        setTaskTab("tasks");
+        setActiveStep(2);
+        els.taskList?.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
+      }
+    });
     bindIdeaEvents();
 
     els.taskForm.addEventListener("submit", event => {
       event.preventDefault();
-      addTask();
+      taskUi.submit();
     });
 
     els.keepBuffer.addEventListener("change", () => {
@@ -2479,7 +2383,7 @@ export function bootstrapTimetableApp() {
     els.priorityList.addEventListener("dragstart", event => {
       const item = event.target.closest("[data-priority-id]");
       if (!item) return;
-      draggedTaskId = Number(item.dataset.priorityId);
+      draggedTaskId = taskIdFrom(item.dataset.priorityId);
       item.classList.add("dragging");
       event.dataTransfer.effectAllowed = "move";
     });
@@ -2498,7 +2402,7 @@ export function bootstrapTimetableApp() {
       event.preventDefault();
       const target = event.target.closest("[data-priority-id]");
       if (!target || draggedTaskId === null) return;
-      const targetId = Number(target.dataset.priorityId);
+      const targetId = taskIdFrom(target.dataset.priorityId);
       if (draggedTaskId === targetId) return;
       const fromIndex = profile().tasks.findIndex(task => task.id === draggedTaskId);
       const toIndex = profile().tasks.findIndex(task => task.id === targetId);
@@ -2649,16 +2553,6 @@ export function bootstrapTimetableApp() {
 
     if (els.shareLinkBtn) els.shareLinkBtn.addEventListener("click", () => void copyShareLinkUrl());
 
-    if (els.taskRepeatChips) {
-      els.taskRepeatChips.addEventListener("click", e => {
-        const btn = e.target.closest("[data-repeat-dow]");
-        if (!btn) return;
-        btn.classList.toggle("active");
-        btn.setAttribute("aria-pressed", btn.classList.contains("active") ? "true" : "false");
-      });
-    }
-    if (els.taskRepeatAllBtn) els.taskRepeatAllBtn.addEventListener("click", () => setRepeatWeekdaysAll());
-
     if (els.notifyNextBtn) {
       els.notifyNextBtn.addEventListener("click", async () => {
         const startMs = Number(els.notifyNextBtn.dataset.notifyAt);
@@ -2731,6 +2625,8 @@ export function bootstrapTimetableApp() {
       true,
     );
     document.addEventListener("click", event => {
+      // Clicks the app makes itself (the Export menu clicking the week card's hidden buttons) aren't outside clicks.
+      if (!event.isTrusted) return;
       // composedPath, not target.closest: a click that re-renders (the swatches) detaches its target.
       const path = event.composedPath();
       const pop = path.find(n => n instanceof Element && n.matches("details.pop"));
@@ -2807,12 +2703,6 @@ export function bootstrapTimetableApp() {
       els.weekSettingsClose?.addEventListener("click", () => els.weekSettingsDialog.close());
     }
 
-    if (els.taskDeadlineClear && els.taskDeadline) {
-      els.taskDeadlineClear.addEventListener("click", () => {
-        els.taskDeadline.value = "";
-      });
-    }
-
     if (els.fontScaleSelect) {
       els.fontScaleSelect.addEventListener("change", () => {
         app.fontScale = els.fontScaleSelect.value;
@@ -2870,17 +2760,6 @@ export function bootstrapTimetableApp() {
       });
     }
 
-    if (els.cancelTaskEditBtn) {
-      els.cancelTaskEditBtn.addEventListener("click", () => {
-        resetTaskComposer();
-        els.taskName.value = "";
-        els.taskMin.value = "20";
-        els.taskMax.value = "40";
-            clearMessage(els.taskMessage);
-      });
-    }
-
-
     if (els.calendarCompactToggle) {
       els.calendarCompactToggle.checked = !!app.calendarCompact;
       els.calendarCompactToggle.addEventListener("change", () => {
@@ -2936,7 +2815,6 @@ export function bootstrapTimetableApp() {
     const shareImported = await tryImportShareFromHash();
     if (shareImported) activeEditDay = 0;
     applyChrome();
-    renderTaskRepeatChips();
     bindEvents();
 
     if (els.templateRow) {

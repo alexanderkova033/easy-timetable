@@ -332,6 +332,8 @@ details[open] > .icon-btn { background: var(--line-2); }
   transform-origin: 0 0;
   pointer-events: none;
 }
+/* Studio follows the device: its light half on the lower-right diagonal (Design's nit) */
+.swatch-scene-light { clip-path: polygon(100% 0, 100% 100%, 0 100%); }
 .swatch.active .swatch-chip {
   outline: 2px solid var(--theme-accent);
   outline-offset: 2px;
@@ -1017,6 +1019,114 @@ input[type="checkbox"]:not(.switch):checked {
 .field-with-btn { display: flex; gap: 6px; align-items: center; }
 .form-actions { display: flex; gap: 8px; }
 
+/* The task sentence: [name] · [1h a week ▾] · [about 1 × 1h ▾] · [any time ▾] · [no deadline ▾]  Add
+   (design/length.md, "Build spec") */
+.task-sentence { position: relative; gap: 8px; }
+.sentence {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.sentence-name { flex: 1 1 240px; min-width: 0; }
+.tokens { display: flex; flex-wrap: wrap; gap: 6px; }
+.tok {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--ctl);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--ink);
+  padding: 6px 10px;
+  font-size: 0.93rem;
+  white-space: nowrap;
+}
+.tok span { color: var(--muted); font-size: 0.75rem; }
+.tok:hover,
+.tok[aria-expanded="true"] { background: var(--line-2); }
+.sentence-help { font-size: 0.87rem; }
+
+.tok-pop {
+  position: absolute;
+  z-index: 25;
+  width: 260px;
+  max-width: calc(100% - 16px);
+  padding: 8px;
+  background: var(--surface);
+  border: 1px solid var(--ctl);
+  border-radius: var(--r);
+}
+.tok-pop hr { border: 0; border-top: 1px solid var(--line); margin: 6px 0; }
+.tok-seg { display: flex; gap: 4px; padding: 2px 2px 8px; }
+.tok-list { display: grid; }
+.tok-opt {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  padding: 6px 8px;
+  border-radius: var(--r-sm);
+}
+.tok-opt small { color: var(--muted); font-size: 0.8rem; }
+.tok-opt .tok-check { margin-left: auto; }
+.tok-opt:hover:not(:disabled),
+.tok-opt.active { background: var(--line-2); }
+.tok-opt.active { font-weight: 600; }
+.tok-opt:disabled { color: var(--muted); cursor: default; }
+.tok-other { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 8px 6px; }
+.tok-other .input { width: 6em; }
+.tok-date { display: flex; align-items: center; gap: 8px; padding: 4px 8px; font-size: 0.93rem; }
+.tok-note { font-size: 0.8rem; padding: 4px 8px; }
+
+/* Task rows: tokens and this week's meter (length.md, "The meter") */
+.task-row .task-tokens,
+.task-row .task-note { display: block; }
+.task-note { color: var(--muted); font-size: 0.8rem; }
+.meter {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.87rem;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.meter-text { white-space: nowrap; }
+.bar {
+  display: flex;
+  width: 120px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--line-2);
+  overflow: hidden;
+}
+.bar-done { background: var(--task); }
+.bar-planned { background: color-mix(in srgb, var(--task) 35%, transparent); }
+/* "doesn't fit": a 1 px dashed --danger outline for the rest */
+.bar-short { outline: 1px dashed var(--danger); outline-offset: -1px; border-radius: 0 999px 999px 0; }
+.cells { display: inline-flex; gap: 3px; }
+.cell {
+  width: 13px;
+  height: 13px;
+  border-radius: 3px;
+  background: var(--line-2);
+}
+.cell.done { background: var(--task); }
+.cell.planned { background: color-mix(in srgb, var(--task) 35%, transparent); }
+.cell.short { background: transparent; outline: 1px dashed var(--danger); outline-offset: -1px; }
+.cell.off { background: transparent; outline: 1px solid var(--line); outline-offset: -1px; }
+
+.note-line .sheet-close { margin-left: auto; }
+
+.menu-row { display: flex; align-items: center; gap: 6px; padding: 6px 10px; }
+.menu-row > span:first-child { margin-right: auto; }
+.phone-only { display: none !important; }
+
 /* ===== Step 2 · Tasks · Ideas tabs (a-build.md; design/surprise.md) ===== */
 .tabs {
   display: flex;
@@ -1357,6 +1467,32 @@ html[data-workshop-bg] .dh.today .dh-btn b { text-decoration: underline 2px var(
 }
 
 @media (max-width: 640px) {
+  /* The task sentence: the name takes the row, the tokens wrap beneath, Add at the end */
+  .sentence-name { flex-basis: 100%; }
+  .sentence .form-actions { margin-left: auto; }
+  .tok-pop { left: 8px !important; right: 8px; width: auto; max-width: none; }
+
+  /* Task rows: the bar takes the full width under the tokens, its text under the right end */
+  .task-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "main actions" "meter meter";
+    gap: 6px 10px;
+  }
+  .task-row .row-main { grid-area: main; }
+  .task-row .row-actions { grid-area: actions; align-self: start; margin-left: 0; }
+  .task-row .meter { grid-area: meter; display: grid; grid-template-columns: 1fr; justify-items: stretch; gap: 3px; }
+  .task-row .bar { width: 100%; }
+  .task-row .cells { justify-content: space-between; }
+  .task-row .cell { width: auto; flex: 1; height: 12px; }
+  .task-row .meter-text { justify-self: end; }
+
+  /* .ics, Copy text and zoom live in the Export menu on phones (Design's nit) */
+  .phone-only { display: flex !important; }
+  #exportIcsBtn,
+  #copyWeekTextBtn,
+  .week-tools .zoom { display: none !important; }
+
   .app { padding: 8px 8px 32px; }
 
   /* Header: row 1 name, plan, pill; row 2 the totals and the icons */
