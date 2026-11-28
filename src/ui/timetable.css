@@ -544,7 +544,8 @@ h2 {
   color: var(--on-fill);
 }
 .check-chip { cursor: pointer; padding-left: 9px; }
-.check-chip:has(input:checked) input { border-color: var(--on-fill); background: linear-gradient(var(--on-fill), var(--on-fill)) center / 8px 8px no-repeat var(--fill); }
+.check-chip:has(input:checked) input { border-color: var(--on-fill); background: var(--on-fill); }
+.check-chip:has(input:checked) input::after { border-color: var(--fill) !important; }
 
 /* a day with free time shows a small green dot */
 .chip.has-gaps::after {
@@ -616,9 +617,19 @@ input[type="checkbox"]:not(.switch) {
   background: var(--surface);
   cursor: pointer;
 }
+input[type="checkbox"]:not(.switch) { position: relative; display: inline-grid; place-items: center; }
 input[type="checkbox"]:not(.switch):checked {
   border-color: var(--fill);
-  background: linear-gradient(var(--fill), var(--fill)) center / 8px 8px no-repeat var(--surface);
+  background: var(--fill);
+}
+input[type="checkbox"]:not(.switch):checked::after {
+  content: "";
+  width: 4px;
+  height: 8px;
+  margin-top: -2px;
+  border: solid var(--on-fill);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
 }
 
 /* ===== Rule-separated rows (gaps, tasks, priority, not placed) ===== */
@@ -913,6 +924,9 @@ input[type="checkbox"]:not(.switch):checked {
 }
 .blk .fl {
   display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   /* --muted alone is 4.4 : 1 on Glasshouse's free blocks */
   color: color-mix(in srgb, var(--muted) 70%, var(--ink));
   font-size: 0.73rem;
@@ -1485,6 +1499,21 @@ html[data-workshop-bg] .dh.today .dh-btn b { text-decoration: underline 2px var(
 .toast.is-danger { border-color: var(--danger); }
 .toast.is-danger #appToastText { color: var(--danger); }
 
+/* "Don't plan here": a skipped free block, grey-hatched for this week (§2) */
+.blk.free.skipped {
+  background: repeating-linear-gradient(135deg, var(--line-2) 0 6px, var(--surface) 6px 12px);
+  border-style: dashed;
+  border-color: var(--line);
+}
+.blk.free.skipped .fl { color: var(--muted); }
+#gWeekGrid .blk.free { cursor: pointer; }
+.gweek-card { position: relative; }
+.radio-set { border: 0; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.radio-set input[type="radio"] { margin: 0; accent-color: var(--fill); }
+.account-initial { display: none; font-weight: 600; }
+.meta-override { color: var(--muted); }
+.meta.is-override > :not(.meta-override) { display: none; }
+
 /* ===== Toast ===== */
 .toast {
   position: fixed;
@@ -1567,7 +1596,19 @@ html[data-workshop-bg] .dh.today .dh-btn b { text-decoration: underline 2px var(
 @media (max-width: 640px) {
   .connect-card { padding: 18px 16px; }
   .account-chip { height: 34px; padding: 0 8px; }
-  .account-chip #accountName { display: none; } /* the dot and ▾ only; the name is in the tooltip */
+  .account-chip #accountName { display: none; } /* "● A": the dot and the first initial (Design 10b) */
+  .account-initial { display: inline; }
+  .toast {
+    left: 14px;
+    right: 14px;
+    bottom: 14px;
+    transform: none;
+    max-width: none;
+    flex-wrap: wrap;
+  }
+  #appToastText { flex-basis: 100%; }
+
+  .top .pill { margin-right: auto; }
   .gwrite { justify-content: space-between; }
   /* the Google week in step 1: one day at a time, like the preview */
   #gDayStrip { display: flex; }
@@ -1613,7 +1654,7 @@ html[data-workshop-bg] .dh.today .dh-btn b { text-decoration: underline 2px var(
      squeezes the plan name) */
   /* a line break after the plan select; the totals wrap if they must, so pill and icons stay on row 2 */
   .top::after { content: ""; order: 4; flex-basis: 100%; }
-  .meta { order: 5; flex: 1 1 0; min-width: 0; white-space: normal; line-height: 1.25; font-size: 0.9rem; }
+  .meta { order: 5; flex: 1 1 100%; min-width: 0; white-space: normal; line-height: 1.25; font-size: 0.9rem; }
   .top .pill { order: 6; }
   .icons { order: 7; }
   .top .pop { position: static; }

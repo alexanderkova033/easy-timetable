@@ -33,7 +33,7 @@ import { summarizeWeekSurprises, recentThemes, tagChoices } from "../surprise/su
 import { computeWeekPreviews, orderedWeekdayIndices } from "../week-plan/week-plan.js";
 import { buildICSWeekCalendar, formatWeekPlanPlainText } from "../export/week-export.js";
 import { computeWeekFitDiagnostics } from "../week-plan/fit-diagnostics.js";
-import { allocateWeek, describeAmount } from "../tasks/weekly-tasks.js";
+import { allocateWeek, describeAmount, WHEN } from "../tasks/weekly-tasks.js";
 import {
   loadAppState,
   persistAppState,
@@ -158,7 +158,7 @@ export function bootstrapTimetableApp() {
 
   const planWeek = (p0 = profile(), planMonday = normalizePlanWeekMondayISO(app.planWeekMonday) ?? mondayISOFOrCurrentWeek()) => {
     const p = planView(p0, planMonday);
-    const allocation = allocateWeek({ gapsByDay: p.gapsByDay, tasks: p.tasks, keepBuffer: p.keepBuffer, planMondayISO: planMonday });
+    const allocation = allocateWeek({ gapsByDay: p.gapsByDay, tasks: p.tasks, keepBuffer: p.keepBuffer, planMondayISO: planMonday, fixed: p.fixed ?? [] });
     const week = computeWeekPreviews({
       gapsByDay: p.gapsByDay,
       tasks: p.tasks,
@@ -885,7 +885,7 @@ export function bootstrapTimetableApp() {
       issues = [
         ...info.unallocated.map(u => ({
           severity: "error",
-          message: `“${u.name}”: ${u.missing} session${u.missing === 1 ? "" : "s"} of ${formatDuration(u.size)} found no day with room this week. Raise its priority, change its split or time of day, or add free time.`,
+          message: unallocatedMessage(u),
           fixStep: 1,
           fixLabel: "Edit free time",
         })),
@@ -927,9 +927,48 @@ export function bootstrapTimetableApp() {
     }
   };
 
+  /**
+   * Why a task's sessions found no day. When every day with room in its window already has one of its sessions
+   * (one a day), Design's copy says so: "Spanish practice: 1 session of 45m didn't fit. Every evening with room
+   * already has one." A day task names the days it's missing.
+   */
+  const WINDOW_WORD = { any: "day", morning: "morning", afternoon: "afternoon", evening: "evening" };
+  const unallocatedMessage = u => {
+    const task = profile().tasks.find(t => String(t.id) === String(u.taskId));
+    const sessions = `${u.missing} session${u.missing === 1 ? "" : "s"} of ${formatDuration(u.size)}`;
+    const word = WINDOW_WORD[task?.when ?? "any"] ?? "day";
+    const { allocation } = planWeek();
+    const placedDays = new Set();
+    allocation.tasksByDay.forEach((list, d) => {
+      if (list.some(x => String(x.sessionOf) === String(u.taskId))) placedDays.add(d);
+    });
+    if (task?.per === "day") {
+      const days = (allocation.info.get(task.id)?.days ?? []).filter(d => !placedDays.has(d)).map(d => DAY_SHORT[d]);
+      return `${u.name}: ${sessions} didn't fit. No ${word} with room on ${days.join(", ") || "some days"}.`;
+    }
+    const window = WHEN[task?.when] ?? null;
+    const gaps = planGapsOf();
+    const daysWithRoom = gaps
+      .map((day, d) => (day.some(g => (window ? Math.min(g.endMinutes, window.end) - Math.max(g.startMinutes, window.start) : g.endMinutes - g.startMinutes) >= 5) ? d : null))
+      .filter(d => d != null);
+    if (daysWithRoom.length && daysWithRoom.every(d => placedDays.has(d))) {
+      return `${u.name}: ${sessions} didn't fit. Every ${word} with room already has one.`;
+    }
+    return `${u.name}: ${sessions} found no ${word} with room this week. Raise its priority, change its split or time of day, or add free time.`;
+  };
+
   const renderStats = () => {
     if (!els.statFree || !els.statTasks || !els.statStatus) return;
     const p = profile();
+    // Signed out with no free time: "Not connected", and no pill until there's free time (Design 10b).
+    const override = googleUi?.headerOverride();
+    const meta = els.statFree.closest(".meta");
+    if (meta) {
+      meta.querySelector(".meta-override")?.remove();
+      meta.classList.toggle("is-override", !!override);
+      if (override) meta.insertAdjacentHTML("afterbegin", `<span class="meta-override">${escapeHtml(override)}</span>`);
+    }
+    if (els.heroStatStatus) els.heroStatStatus.hidden = !!override;
     const freeAll = planGapsOf(p).reduce((s, g) => s + totalGapMinutes(g), 0);
     els.statFree.textContent = formatDuration(freeAll);
     els.statTasks.textContent = String(p.tasks.length);
@@ -1202,10 +1241,12 @@ export function bootstrapTimetableApp() {
             const shownName = (eid && gx.renamed.get(eid)) || task.taskName;
             const renamedNote = eid && gx.renamed.has(eid) ? "renamed in Google" : "";
             const clash = !!(eid && gx.clashIds.has(eid));
-            const label = weekBlockLabel(height, shownName, `${task.start}–${task.end}`) + (clash ? '<span class="clash-tag">Clash</span>' : "");
-            const note = [due, renamedNote, clash ? "Clashes with your calendar" : ""].filter(Boolean).join(" · ");
+            const pinned = !!(eid && gx.pinnedIds.has(eid));
+            // A block under 34 px keeps only the red edge; the summary line says it (Design 10b).
+            const label = weekBlockLabel(height, pinned ? `📌 ${shownName}` : shownName, pinned ? "Moved by you" : `${task.start}–${task.end}`) + (clash && height >= 34 ? '<span class="clash-tag">Clash</span>' : "");
+            const note = [due, renamedNote, clash ? "Clashes with your calendar" : "", pinned ? "📌 Moved by you in Google. Re-planning leaves it here." : ""].filter(Boolean).join(" · ");
             const i = addBlock({ kind: "task", dayIdx, dayISO, name: shownName, start: task.start, end: task.end, startMinutes: task.startMinutes, endMinutes: task.endMinutes, note });
-            return `<div class="blk task${clash ? " clash" : ""}${blockSizeClass(height)}" data-block="${i}" tabindex="0" role="button" aria-label="${tip}${clash ? " · Clash" : ""}" style="top:${top}px;height:${height}px" title="${tip}${renamedNote ? ` · ${renamedNote}` : ""}">${label}</div>`;
+            return `<div class="blk task${clash ? " clash" : ""}${pinned ? " pinned" : ""}${blockSizeClass(height)}" data-block="${i}" tabindex="0" role="button" aria-label="${tip}${clash ? " · Clash" : ""}" style="top:${top}px;height:${height}px" title="${tip}${renamedNote ? ` · ${renamedNote}` : ""}">${label}</div>`;
           })
           .join("");
 
@@ -1976,6 +2017,8 @@ export function bootstrapTimetableApp() {
   const taskUi = createTaskUi({
     els,
     profile,
+    onTaskEdited: taskId => googleUi?.onTaskEdited(taskId),
+    pinnedMinutes: taskId => googleUi?.pinnedMinutesFor(taskId) ?? 0,
     planGaps: () => planGapsOf(),
     planWeek: p => planWeek(p),
     refresh: () => refreshEverything(),

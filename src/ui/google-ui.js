@@ -104,26 +104,81 @@ export function createGoogleUi(ctx) {
     if (p.calendar.lastRead?.mondayISO === monday) return p.calendar.lastRead.busy;
     return null;
   };
-  const pinsFor = (p, monday) => (g.changes && g.existingMonday === monday ? pinsFrom(g.changes, p.id) : []);
-  /** Google's free time for the week now (pins count as busy). */
-  const currentGaps = (p, monday) => {
+  const isoOf = (monday, d) => planDayISOForWeekdayIndex(monday, d);
+  const dayIdxOf = (monday, iso) => [0, 1, 2, 3, 4, 5, 6].find(d => isoOf(monday, d) === iso);
+  const unpinnedIds = (p, monday) => new Set(p.calendar.unpinned.filter(u => u.mondayISO === monday).map(u => u.id));
+  /** Events the owner moved in Google, minus the pins dropped because their task was edited (§6). */
+  const pinsFor = (p, monday) => {
+    if (!g.changes || g.existingMonday !== monday) return [];
+    const drop = unpinnedIds(p, monday);
+    return pinsFrom(g.changes, p.id).filter(x => !drop.has(x.id));
+  };
+  /**
+   * A task moved within its own day keeps its event id, so the planner keeps it as a fixed session there.
+   * Anything moved to another day (and moved surprises) is drawn on its own and counts as busy time.
+   */
+  const splitPins = (p, monday) => {
+    const same = [];
+    const cross = [];
+    for (const pin of pinsFor(p, monday)) {
+      if (pin.kind === "task" && pin.taskId != null && sessionEventId(p.id, pin.dayISO, pin.taskId, 1) === pin.id && dayIdxOf(monday, pin.dayISO) != null) same.push(pin);
+      else cross.push(pin);
+    }
+    return { same, cross };
+  };
+  const skippedKeys = (p, monday) => new Set(p.calendar.skipped.filter(x => x.dayISO >= monday && x.dayISO <= isoOf(monday, 6)).map(x => `${x.dayISO}|${x.startMinutes}`));
+  const withoutSkipped = (gaps, p, monday) => {
+    const skip = skippedKeys(p, monday);
+    if (!skip.size) return gaps;
+    return gaps.map((day, d) => day.filter(x => !skip.has(`${isoOf(monday, d)}|${x.startMinutes}`)));
+  };
+  /** Google's free time for the week now (events moved to another day count as busy). */
+  const currentGaps = (p, monday, { keepSkipped = false } = {}) => {
     const busy = busyFor(p, monday);
     if (!busy) return Array.from({ length: 7 }, () => []);
-    return googleWeekGaps({ busy: busyWithPins(busy, pinsFor(p, monday)), mondayISO: monday, settings: p.calendar.settings });
+    const gaps = googleWeekGaps({ busy: busyWithPins(busy, splitPins(p, monday).cross), mondayISO: monday, settings: p.calendar.settings });
+    return keepSkipped ? gaps : withoutSkipped(gaps, p, monday);
   };
-  /** The free time to plan with: the frozen week after a write (minus pins), else Google's current free time. */
+  /** The free time new sessions go into: what the week was written with, else Google's current free time. */
   const planGaps = (p, monday) => {
-    const current = currentGaps(p, monday);
     const frozen = p.calendar.frozen;
-    if (!frozen || frozen.mondayISO !== monday) return current;
-    const pins = pinsFor(p, monday);
-    if (!pins.length) return frozen.gapsByDay;
-    const pinGaps = googleWeekGaps({ busy: busyWithPins([], pins), mondayISO: monday, settings: { ...p.calendar.settings, window: { start: 0, end: 1440 }, weekendOwnWindow: false } });
-    return intersectGaps(frozen.gapsByDay, pinGaps, monday);
+    if (!frozen || frozen.mondayISO !== monday) return currentGaps(p, monday);
+    const { cross } = splitPins(p, monday);
+    let gaps = frozen.gapsByDay;
+    if (cross.length) {
+      const pinGaps = googleWeekGaps({ busy: busyWithPins([], cross), mondayISO: monday, settings: { ...p.calendar.settings, window: { start: 0, end: 1440 }, weekendOwnWindow: false } });
+      gaps = intersectGaps(gaps, pinGaps, monday);
+    }
+    return withoutSkipped(gaps, p, monday);
   };
-  /** A profile as the planner sees it: drawn gaps, or Google's (frozen) free time and the tasks after pins. */
-  const planProfile = (p = profile(), monday = ctx.planMonday()) =>
-    isGoogle(p) ? { ...p, gapsByDay: planGaps(p, monday), tasks: tasksAfterPins(p.tasks, pinsFor(p, monday)) } : p;
+  /**
+   * Sessions that stay exactly where they are: tasks the owner moved within their day (pins), and every
+   * session a write put in Google (frozen.sessions), so the app never reshuffles a written week by itself.
+   */
+  const fixedFor = (p, monday) => {
+    const pins = splitPins(p, monday).same.map(x => ({ taskId: x.taskId, dayIdx: dayIdxOf(monday, x.dayISO), startMinutes: x.startMinutes, endMinutes: x.endMinutes, pinned: true }));
+    const taken = new Set(pins.map(x => `${x.taskId}|${x.dayIdx}`));
+    const frozen = p.calendar.frozen?.mondayISO === monday ? p.calendar.frozen.sessions : [];
+    return [...pins, ...frozen.filter(x => !taken.has(`${x.taskId}|${x.dayIdx}`))];
+  };
+  /** A profile as the planner sees it: drawn gaps, or Google's free time with its fixed sessions and pins. */
+  const planProfile = (p = profile(), monday = ctx.planMonday()) => {
+    if (!isGoogle(p)) return p;
+    const { cross } = splitPins(p, monday);
+    return { ...p, gapsByDay: planGaps(p, monday), tasks: tasksAfterPins(p.tasks, cross), fixed: fixedFor(p, monday) };
+  };
+  /** Minutes of a task the owner moved in Google this week, for the meter ("incl. 45m moved by you"). */
+  const pinnedMinutesFor = taskId => {
+    const p = profile();
+    if (!isGoogle(p)) return 0;
+    return pinsFor(p, ctx.planMonday()).filter(x => x.kind === "task" && String(x.taskId) === String(taskId)).reduce((m, x) => m + (x.endMinutes - x.startMinutes), 0);
+  };
+  /** Changes the owner made in Google, as the writer should see them: dropped pins count as not moved. */
+  const effectiveChanges = (changes, p, monday) => {
+    if (!changes) return changes;
+    const drop = unpinnedIds(p, monday);
+    return drop.size ? { ...changes, moved: changes.moved.filter(m => !drop.has(m.id)) } : changes;
+  };
 
   /* ---------- reading Google ---------- */
   const weekBounds = monday => {
@@ -153,7 +208,7 @@ export function createGoogleUi(ctx) {
       const { busy } = ids.length ? await g.api.busyTimes({ calendarIds: ids, ...bounds }) : { busy: [] };
       let existing = [];
       g.appMissing = false;
-      if (p.calendar.appCalendarId) {
+      if (p.calendar.appCalendarId && g.auth.canWrite()) {
         try {
           existing = await g.api.listOurEvents({ calendarId: p.calendar.appCalendarId, ...bounds });
         } catch (e) {
@@ -256,7 +311,20 @@ export function createGoogleUi(ctx) {
     }
   };
 
-  const disconnect = () => {
+  const disconnect = async ({ deleteCalendar = false } = {}) => {
+    const p = profile();
+    if (deleteCalendar && p.calendar.appCalendarId && g.status === "connected" && g.auth?.canWrite()) {
+      try {
+        await g.api.deleteAppCalendar({ calendarId: p.calendar.appCalendarId });
+        p.calendar.appCalendarId = null;
+        p.calendar.writtenIds = [];
+        p.calendar.frozen = null;
+        p.calendar.unpinned = [];
+        ctx.saveApp();
+      } catch {
+        ctx.showToast("Google didn't delete the Easy Timetable calendar. You can delete it in Google Calendar's settings.");
+      }
+    }
     try {
       g.auth?.signOut();
     } catch {
@@ -304,7 +372,27 @@ export function createGoogleUi(ctx) {
       timeZone: timeZone(),
       fromISO: ctx.todayISO(),
       amountText: taskId => ctx.describeAmountFor(taskId),
+      remindMinutes: p.calendar.remind ? 10 : null,
     });
+  };
+
+  /** The sessions a write puts in Google for days from today, which then stay where they are. */
+  const writtenSessions = (p, monday, hiddenIds) => {
+    const week = ctx.previewWeek();
+    const today = ctx.todayISO();
+    const out = [];
+    for (const d of week.orderedDayIndices) {
+      const iso = isoOf(monday, d);
+      if (iso < today) continue;
+      const seen = new Map();
+      for (const t of week.previewsByDay.get(d)?.scheduled ?? []) {
+        const n = (seen.get(t.taskId) ?? 0) + 1;
+        seen.set(t.taskId, n);
+        if (hiddenIds.has(sessionEventId(p.id, iso, t.taskId, n))) continue;
+        out.push({ taskId: String(t.taskId), dayIdx: d, startMinutes: t.startMinutes, endMinutes: t.endMinutes });
+      }
+    }
+    return out;
   };
 
   /** The change count for the button, from what we last read of our calendar. */
@@ -313,13 +401,13 @@ export function createGoogleUi(ctx) {
     const days = writeDays(monday);
     if (!days.size) return null;
     const existing = (g.existing ?? []).filter(e => days.has(String(e.start?.dateTime ?? "").slice(0, 10)));
-    return diffEvents(existing, desiredEvents(p, monday), days, g.changes);
+    return diffEvents(existing, desiredEvents(p, monday), days, effectiveChanges(g.changes, p, monday));
   };
 
   const write = async () => {
     const p = profile();
     const monday = ctx.planMonday();
-    if (g.writing || g.status !== "connected") return;
+    if (g.writing || g.status !== "connected" || !g.auth.canWrite()) return;
     g.writing = true;
     render();
     try {
@@ -331,13 +419,20 @@ export function createGoogleUi(ctx) {
       const days = writeDays(monday);
       const allExisting = await g.api.listOurEvents({ calendarId, ...bounds });
       const existing = allExisting.filter(e => days.has(String(e.start?.dateTime ?? "").slice(0, 10)));
-      const changes = ownerChanges(allExisting, { writtenIds: p.calendar.writtenIds });
+      const changes = effectiveChanges(ownerChanges(allExisting, { writtenIds: p.calendar.writtenIds }), p, monday);
       const desired = desiredEvents(p, monday);
+      const pinIds = new Set(changes.moved.map(m => m.id));
+      const hiddenIds = new Set([...pinIds, ...changes.deleted]);
+      const sessions = writtenSessions(p, monday, hiddenIds);
+      const gapsBefore = planGaps(p, monday);
       const before = existing.map(e => JSON.parse(JSON.stringify(e)));
       const result = await g.api.writeWeek({ calendarId, desired, existing, days, changes, writtenIds: p.calendar.writtenIds });
       p.calendar.writtenIds = result.writtenIds;
-      // The week keeps the free time it was written with: Google changes no longer reshuffle it (§6).
-      p.calendar.frozen = { mondayISO: monday, gapsByDay: planGaps(p, monday) };
+      // The written sessions stay where they are, and new ones go into the free time the week was written
+      // with: a change in Google never reshuffles the week by itself (§6).
+      p.calendar.frozen = { mondayISO: monday, gapsByDay: gapsBefore, sessions };
+      // Dropped pins were just written back into the plan, so they're ordinary events again.
+      p.calendar.unpinned = p.calendar.unpinned.filter(u => u.mondayISO !== monday);
       g.lastWrite = { calendarId, days, before, monday };
       ctx.saveApp();
       if (result.failed.length) {
@@ -391,14 +486,16 @@ export function createGoogleUi(ctx) {
     const dayISO = d => planDayISOForWeekdayIndex(monday, d);
     for (const d of order) busyByDay.set(d, busy ? mergeIntervals(busyMinutesForDay(busy, dayISO(d))) : []);
     const pins = pinsFor(p, monday);
+    const { same, cross } = splitPins(p, monday);
     const pinsByDay = new Map();
-    for (const pin of pins) {
+    for (const pin of cross) {
       const d = order.find(x => dayISO(x) === pin.dayISO);
       if (d != null) pinsByDay.set(d, [...(pinsByDay.get(d) ?? []), pin]);
     }
+    const pinnedIds = new Set(same.map(x => x.id));
     const changes = g.existingMonday === monday ? g.changes : null;
     const deleted = new Set(changes?.deleted ?? []);
-    const hidden = new Set([...pins.map(x => x.id), ...deleted]);
+    const hidden = new Set([...cross.map(x => x.id), ...deleted]);
     const renamed = new Map((changes?.renamed ?? []).map(r => [r.id, r.title]));
     // event ids, the same way eventsForWeek numbers a task's sessions on a day
     const ids = new Map();
@@ -420,7 +517,8 @@ export function createGoogleUi(ctx) {
       }
     }
     const today = ctx.todayISO();
-    const clashItems = busy ? clashes(items.filter(i => !hidden.has(i.id) && i.dayISO >= today), busy) : [];
+    // The owner put pinned events where they are, so they never count as clashes.
+    const clashItems = busy ? clashes(items.filter(i => !hidden.has(i.id) && !pinnedIds.has(i.id) && i.dayISO >= today), busy) : [];
     const todayIdx = order.findIndex(d => dayISO(d) >= today);
     const grew = p.calendar.frozen?.mondayISO === monday ? freeTimeGrew({ current: currentGaps(p, monday), frozen: p.calendar.frozen, fromDayIdx: todayIdx < 0 ? 7 : order[todayIdx] }) : [];
     const deletedNames = (p.calendar.writtenIds ?? []).length ? [...deleted] : [];
@@ -428,6 +526,7 @@ export function createGoogleUi(ctx) {
       busyByDay,
       pinsByDay,
       hidden,
+      pinnedIds,
       renamed,
       clashIds: new Set(clashItems.map(i => i.id)),
       idFor: item => ids.get(item),
@@ -440,17 +539,74 @@ export function createGoogleUi(ctx) {
     const monday = ctx.planMonday();
     const frozen = p.calendar.frozen;
     if (!frozen || frozen.mondayISO !== monday) return;
-    // Re-place only what clashes: the week keeps its free time, minus what's busy now.
-    p.calendar.frozen = { mondayISO: monday, gapsByDay: intersectGaps(frozen.gapsByDay, currentGaps(p, monday), monday) };
+    // Only the clashing sessions move: they leave the fixed list, and the free time loses what's busy now.
+    const busy = busyFor(p, monday) ?? [];
+    const clashing = new Set(
+      clashes(frozen.sessions.map(x => ({ ...x, dayISO: isoOf(monday, x.dayIdx) })), busy).map(x => `${x.taskId}|${x.dayIdx}`),
+    );
+    p.calendar.frozen = {
+      mondayISO: monday,
+      gapsByDay: intersectGaps(frozen.gapsByDay, currentGaps(p, monday), monday),
+      sessions: frozen.sessions.filter(x => !clashing.has(`${x.taskId}|${x.dayIdx}`)),
+    };
     ctx.saveApp();
     ctx.refresh();
-    ctx.showToast("Moved the clashing items. Update Google Calendar to write it.");
+    ctx.showToast(`Moved ${clashing.size} clashing item${clashing.size === 1 ? "" : "s"}. Update Google Calendar to write ${clashing.size === 1 ? "it" : "them"}.`);
   };
+  /** "Use it": the written sessions stay; only what wasn't placed goes into the free time that grew. */
   const useMoreTime = () => {
     const p = profile();
-    if (p.calendar.frozen?.mondayISO === ctx.planMonday()) p.calendar.frozen = null;
+    const monday = ctx.planMonday();
+    if (p.calendar.frozen?.mondayISO === monday) p.calendar.frozen = { ...p.calendar.frozen, gapsByDay: currentGaps(p, monday) };
     ctx.saveApp();
     ctx.refresh();
+  };
+
+  /** Editing a task drops its pins for the week: the next write moves it back into the plan (§6). */
+  const onTaskEdited = taskId => {
+    const p = profile();
+    if (!isGoogle(p)) return;
+    const monday = ctx.planMonday();
+    const before = { unpinned: [...p.calendar.unpinned], frozen: p.calendar.frozen ? { ...p.calendar.frozen, sessions: [...p.calendar.frozen.sessions] } : null };
+    const pins = pinsFor(p, monday).filter(x => x.kind === "task" && String(x.taskId) === String(taskId));
+    p.calendar.unpinned = [...p.calendar.unpinned, ...pins.map(x => ({ id: x.id, mondayISO: monday }))];
+    if (p.calendar.frozen?.mondayISO === monday) p.calendar.frozen = { ...p.calendar.frozen, sessions: p.calendar.frozen.sessions.filter(x => x.taskId !== String(taskId)) };
+    ctx.saveApp();
+    if (pins.length) {
+      const name = p.tasks.find(t => String(t.id) === String(taskId))?.name ?? "The task";
+      ctx.showToast(`${name} will move back into the plan`, {
+        action: {
+          label: "Undo",
+          run: () => {
+            p.calendar.unpinned = before.unpinned;
+            p.calendar.frozen = before.frozen;
+            ctx.saveApp();
+            ctx.refresh();
+          },
+        },
+      });
+    }
+  };
+
+  /** "Don't plan here" on a free block, for this week only (§2), and its Undo. */
+  const toggleSkip = (dayISO, startMinutes) => {
+    const p = profile();
+    const has = p.calendar.skipped.some(x => x.dayISO === dayISO && x.startMinutes === startMinutes);
+    p.calendar.skipped = has ? p.calendar.skipped.filter(x => !(x.dayISO === dayISO && x.startMinutes === startMinutes)) : [...p.calendar.skipped, { dayISO, startMinutes }];
+    ctx.saveApp();
+    ctx.refresh();
+  };
+
+  /** Read-only sign-in: ask Google again for "calendars it creates" (§1). */
+  const allowWrite = async () => {
+    try {
+      await g.auth.getToken({ interactive: true, askAgain: true });
+      render();
+      if (g.auth.canWrite()) void sync();
+      else ctx.showToast("Still read-only. To add events, tick “See, edit and delete calendars it creates” on Google's screen.");
+    } catch (e) {
+      ctx.showToast(connectMessage(e).text);
+    }
   };
   const restoreDeleted = () => {
     const p = profile();
@@ -471,7 +627,16 @@ export function createGoogleUi(ctx) {
       const acc = p.calendar.account ?? "Google";
       name.textContent = acc.length > 14 ? `${acc.slice(0, Math.max(4, acc.indexOf("@") > 0 ? Math.min(acc.indexOf("@") + 1, 10) : 10))}…` : acc;
       byId("accountPop").title = `Google Calendar: ${acc}`;
+      const initial = byId("accountInitial");
+      if (initial) initial.textContent = acc.trim().charAt(0).toUpperCase();
     }
+    // Step 1's tab: "Free time · from your calendar" while Google is connected (Design 10b)
+    const tab = document.querySelector('[data-step="1"] span');
+    if (tab) tab.innerHTML = isGoogle(p) && g.status === "connected" ? "<b>Free time</b> <small>· from your calendar</small>" : "<b>Time</b> <small>· your free time</small>";
+    const remindRow = byId("remindRow");
+    if (remindRow) remindRow.hidden = !isGoogle(p);
+    const remind = byId("remindToggle");
+    if (remind) remind.checked = p.calendar.remind;
     const line = byId("gLine");
     if (!line) return;
     let html = "";
@@ -577,6 +742,8 @@ export function createGoogleUi(ctx) {
       return;
     }
     const gaps = currentGaps(p, monday);
+    const allGaps = currentGaps(p, monday, { keepSkipped: true });
+    const skip = skippedKeys(p, monday);
     const s = p.calendar.settings;
     const free = gaps.flat().reduce((t, x) => t + x.duration, 0);
     const count = gaps.flat().length;
@@ -607,10 +774,13 @@ export function createGoogleUi(ctx) {
         const iso = planDayISOForWeekdayIndex(monday, d);
         const dayBusy = mergeIntervals(busyMinutesForDay(busy, iso)).map(b => ({ start: Math.max(b.start, startHour * 60), end: Math.min(b.end, endHour * 60) })).filter(b => b.end > b.start);
         const busyHtml = dayBusy.map(b => `<div class="blk busy" style="top:${top(b.start)}px;height:${((b.end - b.start) / 60) * hh}px" title="Busy ${toTime(b.start)}–${toTime(b.end)}">${(b.end - b.start) / 60 * hh >= 16 ? "<span>Busy</span>" : ""}</div>`).join("");
-        const freeHtml = gaps[d]
+        const freeHtml = allGaps[d]
           .map(x => {
             const h = ((x.endMinutes - x.startMinutes) / 60) * hh;
-            return `<div class="blk free" style="top:${top(x.startMinutes)}px;height:${h}px" title="Free ${x.start}–${x.end} (${formatDuration(x.duration)})">${h >= 14 ? `<span class="fl">${x.start}–${x.end} · ${formatDuration(x.duration)}</span>` : ""}</div>`;
+            const skipped = skip.has(`${iso}|${x.startMinutes}`);
+            const label = skipped ? "Skipped" : `${x.start}–${x.end} · ${formatDuration(x.duration)}`;
+            const tip = skipped ? `Skipped this week: ${x.start}–${x.end}` : `Free ${x.start}–${x.end} (${formatDuration(x.duration)}). Click to skip it this week.`;
+            return `<div class="blk free${skipped ? " skipped" : ""}" data-g-gap="${iso}|${x.startMinutes}|${x.endMinutes}" tabindex="0" role="button" style="top:${top(x.startMinutes)}px;height:${h}px" title="${escapeAttr(tip)}" aria-label="${escapeAttr(tip)}">${h >= 14 ? `<span class="fl">${label}</span>` : ""}</div>`;
           })
           .join("");
         return `<div class="week-col${d === g.pickDay ? " is-picked" : ""}" data-day="${d}" aria-label="${DAY_LONG[d]}"><div class="week-col-track" style="height:${total}px">${busyHtml}${freeHtml}</div></div>`;
@@ -635,6 +805,48 @@ export function createGoogleUi(ctx) {
     }
   };
 
+  let gapSheetFrom = null;
+  const openGapSheet = el => {
+    const sheet = byId("gGapSheet");
+    if (!sheet) return;
+    const [iso, start, end] = el.dataset.gGap.split("|");
+    const s0 = Number(start);
+    const e0 = Number(end);
+    const skipped = el.classList.contains("skipped");
+    sheet.dataset.gap = `${iso}|${s0}`;
+    byId("gGapTitle").textContent = `${toTime(s0)}–${toTime(e0)} · ${formatDuration(e0 - s0)}`;
+    byId("gGapNote").textContent = skipped ? "Skipped this week" : `${DAY_LONG[dayIdxOf(ctx.planMonday(), iso)] ?? ""}, free in your calendar`;
+    byId("gGapAction").textContent = skipped ? "Undo" : "Don't plan here";
+    sheet.hidden = false;
+    gapSheetFrom = el.dataset.gGap;
+    const card = sheet.offsetParent ?? sheet.parentElement;
+    if (!window.matchMedia("(max-width: 640px)").matches && card) {
+      const c = card.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      sheet.style.left = `${Math.max(8, Math.min(r.left - c.left, c.width - sheet.offsetWidth - 8))}px`;
+      sheet.style.top = `${Math.min(r.top - c.top + 20, c.height - sheet.offsetHeight - 8)}px`;
+    } else {
+      sheet.style.left = "";
+      sheet.style.top = "";
+    }
+    byId("gGapAction").focus();
+  };
+  const closeGapSheet = (restoreFocus = false) => {
+    const sheet = byId("gGapSheet");
+    if (!sheet || sheet.hidden) return;
+    sheet.hidden = true;
+    if (restoreFocus && gapSheetFrom) document.querySelector(`[data-g-gap="${gapSheetFrom}"]`)?.focus();
+  };
+
+  /** Signed out with no free time: the header says "Not connected" instead of "0m free" (Design 10b). */
+  const headerOverride = () => {
+    const p = profile();
+    const connectShown = (isGoogle(p) && g.status !== "connected") || (!isGoogle(p) && !p.calendar.manualChosen && !p.gapsByDay.some(d => d.length));
+    if (!connectShown) return null;
+    const free = planProfile(p).gapsByDay.some(d => d.length);
+    return free ? null : "Not connected";
+  };
+
   const renderWriteBar = () => {
     const bar = byId("gWriteBar");
     if (!bar) return;
@@ -647,6 +859,11 @@ export function createGoogleUi(ctx) {
     const monday = ctx.planMonday();
     const days = writeDays(monday);
     const written = p.calendar.writtenIds.length > 0 && !!p.calendar.appCalendarId;
+    if (g.status === "connected" && !g.auth.canWrite()) {
+      // §1: without "calendars it creates", planning still works and the button asks for it again.
+      bar.innerHTML = `<span class="gwrite-count muted" id="gWriteCount">To add these to your calendar, connect again and allow ‘calendars it creates’.</span><button type="button" class="btn primary" id="gAllowWriteBtn">Allow adding to Google Calendar</button>`;
+      return;
+    }
     const label = written ? "Update Google Calendar" : "Add to Google Calendar";
     let reason = "";
     let disabled = false;
@@ -660,6 +877,7 @@ export function createGoogleUi(ctx) {
       if (diff) {
         const sum = changeSummary(diff);
         if (!sum.total && written) [disabled, count] = [true, "Calendar is up to date ✓"];
+        else if (!written && sum.total && sum.total === diff.create.length) count = `${sum.total} new event${sum.total === 1 ? "" : "s"}`;
         else count = sum.text;
       }
     }
@@ -747,12 +965,37 @@ export function createGoogleUi(ctx) {
     });
     byId("disconnectCancel")?.addEventListener("click", () => dlg.close());
     byId("disconnectConfirm")?.addEventListener("click", () => {
+      const deleteCalendar = !!byId("disconnectDelete")?.checked;
       dlg.close();
-      disconnect();
+      void disconnect({ deleteCalendar });
+    });
+    byId("remindToggle")?.addEventListener("change", e => {
+      profile().calendar.remind = e.target.checked;
+      ctx.saveApp();
+      ctx.refresh();
+    });
+    byId("gWeekGrid")?.addEventListener("keydown", e => {
+      const gapEl = e.target.closest("[data-g-gap]");
+      if (gapEl && (e.key === "Enter" || e.key === " ")) {
+        e.preventDefault();
+        openGapSheet(gapEl);
+      }
+    });
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape" && !byId("gGapSheet")?.hidden) closeGapSheet(true);
     });
     document.addEventListener("click", event => {
       const t = event.target;
       if (t.closest("#gWriteBtn")) return void write();
+      if (t.closest("#gAllowWriteBtn")) return void allowWrite();
+      const gapEl = t.closest("[data-g-gap]");
+      if (gapEl) return openGapSheet(gapEl);
+      if (t.closest("#gGapClose")) return closeGapSheet();
+      if (t.closest("#gGapAction")) {
+        const [iso, start] = (byId("gGapSheet").dataset.gap ?? "").split("|");
+        closeGapSheet();
+        return toggleSkip(iso, Number(start));
+      }
       if (t.closest("[data-g-refresh]")) return void sync();
       if (t.closest("[data-g-reconnect]")) return void reconnect();
       if (t.closest("[data-g-add-again]")) return void write();
@@ -811,6 +1054,9 @@ export function createGoogleUi(ctx) {
 
   return {
     isGoogle,
+    onTaskEdited,
+    pinnedMinutesFor,
+    headerOverride,
     available,
     planProfile,
     previewExtras,

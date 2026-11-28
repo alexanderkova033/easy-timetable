@@ -281,6 +281,7 @@ export function createTaskUi(ctx) {
     ctx.pushUndo({ kind: "tasks", tasks: p.tasks.map(t => ({ ...t })) });
     if (existing) p.tasks = p.tasks.map(t => (t.id === existing.id ? task : t));
     else p.tasks = [...p.tasks, task];
+    if (existing) ctx.onTaskEdited?.(existing.id);
     els.taskName.value = "";
     ctx.clearMessage(els.taskMessage);
     resetComposer();
@@ -340,10 +341,15 @@ export function createTaskUi(ctx) {
           return `<span class="cell${st ? ` ${st}` : " off"}" title="${DAY_SHORT[d]}: ${st ?? "not a day for it"}"></span>`;
         })
         .join("");
-      return `<span class="meter"><span class="cells" aria-hidden="true">${cells}</span><span class="meter-text">${escapeHtml(prog.text)}</span></span>`;
+      return `<span class="meter"><span class="cells" aria-hidden="true">${cells}</span><span class="meter-text">${escapeHtml(prog.text + pinnedNote(task))}</span></span>`;
     }
     const pct = v => `${Math.max(0, Math.min(100, (v / prog.target) * 100)).toFixed(1)}%`;
-    return `<span class="meter"><span class="bar" aria-hidden="true"><span class="bar-done" style="width:${pct(prog.done)}"></span><span class="bar-planned" style="width:${pct(prog.planned)}"></span>${prog.short ? `<span class="bar-short" style="width:${pct(prog.short)}"></span>` : ""}</span><span class="meter-text">${escapeHtml(prog.text)}</span></span>`;
+    return `<span class="meter"><span class="bar" aria-hidden="true"><span class="bar-done" style="width:${pct(prog.done)}"></span><span class="bar-planned" style="width:${pct(prog.planned)}"></span>${prog.short ? `<span class="bar-short" style="width:${pct(prog.short)}"></span>` : ""}</span><span class="meter-text">${escapeHtml(prog.text + pinnedNote(task))}</span></span>`;
+  };
+  /** "· incl. 45m moved by you" when the owner moved some of it in Google (Design 10b). */
+  const pinnedNote = task => {
+    const m = ctx.pinnedMinutes?.(task.id) ?? 0;
+    return m ? ` · incl. ${fmt(m)} moved by you` : "";
   };
 
   const renderTasks = () => {

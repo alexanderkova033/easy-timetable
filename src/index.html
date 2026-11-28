@@ -57,7 +57,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
       </button>
       <details class="pop" id="accountPop" hidden>
-        <summary class="account-chip" title="Google Calendar"><span class="dot" aria-hidden="true"></span><span id="accountName">Google</span> <span aria-hidden="true">▾</span></summary>
+        <summary class="account-chip" title="Google Calendar"><span class="dot" aria-hidden="true"></span><span id="accountName">Google</span><span id="accountInitial" class="account-initial" aria-hidden="true"></span> <span aria-hidden="true">▾</span></summary>
         <div class="pop-panel menu" role="menu" aria-label="Google Calendar">
           <button type="button" role="menuitem" class="menu-item" id="gRefreshBtn">Refresh now</button>
           <button type="button" role="menuitem" class="menu-item" id="gSettingsBtn">Calendars and settings…</button>
@@ -76,6 +76,10 @@
           <label class="look-row look-inline" for="fontScaleSelect">
             <span class="look-label">Text size</span>
             <select id="fontScaleSelect" class="input input-sm"></select>
+          </label>
+          <label class="look-row look-inline switch-row" id="remindRow" hidden>
+            <span class="look-label">Remind me 10 min before tasks</span>
+            <input type="checkbox" role="switch" class="switch" id="remindToggle" />
           </label>
           <label class="look-row look-inline switch-row">
             <span class="look-label">Calm motion</span>
@@ -175,6 +179,11 @@
             </div>
             <div class="chips daystrip" id="gDayStrip" role="tablist" aria-label="Day to show"></div>
             <div class="calendar-shell"><div class="calendar-grid" id="gWeekGrid"></div></div>
+            <div class="block-sheet" id="gGapSheet" role="dialog" aria-labelledby="gGapTitle" hidden>
+              <div class="sheet-head"><b id="gGapTitle"></b><button type="button" class="sheet-close" id="gGapClose" aria-label="Close">✕</button></div>
+              <p class="muted" id="gGapNote"></p>
+              <div class="sheet-actions"><button type="button" class="btn btn-sm" id="gGapAction"></button></div>
+            </div>
           </section>
         </div>
       </div>
@@ -453,7 +462,11 @@
 <dialog id="disconnectDialog" class="dialog" aria-labelledby="disconnectTitle">
   <h2 id="disconnectTitle">Disconnect Google Calendar?</h2>
   <p>Easy Timetable stops reading your calendar and forgets the sign-in. Your plans, tasks and ideas stay in this browser.</p>
-  <p class="muted">The “Easy Timetable” calendar stays in Google. To remove it, delete it in Google Calendar's settings.</p>
+  <fieldset class="radio-set">
+    <legend class="sr-only">The Easy Timetable calendar</legend>
+    <label class="check-row"><input type="radio" name="disconnectCal" value="keep" checked> <span>Keep the Easy Timetable calendar in Google</span></label>
+    <label class="check-row"><input type="radio" name="disconnectCal" value="delete" id="disconnectDelete"> <span>Also delete it</span></label>
+  </fieldset>
   <div class="dialog-actions">
     <button type="button" class="btn" id="disconnectCancel">Cancel</button>
     <button type="button" class="btn primary" id="disconnectConfirm">Disconnect</button>
