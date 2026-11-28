@@ -48,6 +48,7 @@ import {
 } from "../app-state.js";
 import { escapeHtml } from "../platform/dom-escape.js";
 import { createTaskUi } from "./task-ui.js";
+import { reorderArrowsHtml, reorderRowAttrs, bindReorderDrag } from "./reorder.js";
 
 const escapeAttr = s =>
   String(s)
@@ -292,7 +293,6 @@ export function bootstrapTimetableApp() {
     blockSheetClose: document.getElementById("blockSheetClose"),
   };
 
-  let draggedTaskId = null;
   let dayTimelineDrag = null;
 
   const setMessage = (el, text, type = "") => {
@@ -834,17 +834,10 @@ export function bootstrapTimetableApp() {
     els.priorityList.innerHTML = tasks
       .map(
         (task, index) => `
-      <div class="row priority-item" draggable="true" data-priority-id="${task.id}">
+      <div class="row priority-item" ${reorderRowAttrs(task.id, escapeAttr)}>
         <span class="rank">${index + 1}</span>
         <span class="row-main">${escapeHtml(task.name)}<small>${escapeHtml(taskUi.priorityCaption(task))}</small></span>
-        <span class="row-actions">
-          <button type="button" class="arw" data-priority-up="${index}" ${
-            index === 0 ? "disabled" : ""
-          } aria-label="Move ${escapeAttr(task.name)} up">↑</button>
-          <button type="button" class="arw" data-priority-down="${index}" ${
-            index === tasks.length - 1 ? "disabled" : ""
-          } aria-label="Move ${escapeAttr(task.name)} down">↓</button>
-        </span>
+        <span class="row-actions">${reorderArrowsHtml(index, tasks.length, task.name, escapeAttr)}</span>
       </div>`,
       )
       .join("");
@@ -2380,34 +2373,14 @@ export function bootstrapTimetableApp() {
       refreshEverything();
     });
 
-    els.priorityList.addEventListener("dragstart", event => {
-      const item = event.target.closest("[data-priority-id]");
-      if (!item) return;
-      draggedTaskId = taskIdFrom(item.dataset.priorityId);
-      item.classList.add("dragging");
-      event.dataTransfer.effectAllowed = "move";
-    });
-
-    els.priorityList.addEventListener("dragend", event => {
-      const item = event.target.closest("[data-priority-id]");
-      if (item) item.classList.remove("dragging");
-      draggedTaskId = null;
-    });
-
-    els.priorityList.addEventListener("dragover", event => {
-      if (event.target.closest("[data-priority-id]")) event.preventDefault();
-    });
-
-    els.priorityList.addEventListener("drop", event => {
-      event.preventDefault();
-      const target = event.target.closest("[data-priority-id]");
-      if (!target || draggedTaskId === null) return;
-      const targetId = taskIdFrom(target.dataset.priorityId);
-      if (draggedTaskId === targetId) return;
-      const fromIndex = profile().tasks.findIndex(task => task.id === draggedTaskId);
-      const toIndex = profile().tasks.findIndex(task => task.id === targetId);
-      moveTask(fromIndex, toIndex);
-    });
+    // Drag to reorder, in step 3's Priority card and in step 2's task rows (Design 10a)
+    const reorderApi = {
+      idFrom: taskIdFrom,
+      indexOf: id => profile().tasks.findIndex(task => task.id === id),
+      move: (from, to) => moveTask(from, to),
+    };
+    bindReorderDrag(els.priorityList, reorderApi);
+    bindReorderDrag(els.taskList, reorderApi);
 
     const switchToActiveProfile = () => {
       activeEditDay = 0;

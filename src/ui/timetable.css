@@ -653,8 +653,10 @@ input[type="checkbox"]:not(.switch):checked {
   font-variant-numeric: tabular-nums;
 }
 
-.priority-item { cursor: grab; }
-.priority-item.dragging { opacity: 0.5; }
+.priority-item,
+.task-row[draggable="true"] { cursor: grab; }
+.priority-item.dragging,
+.task-row.dragging { opacity: 0.5; }
 
 .arw {
   width: 30px;
@@ -1475,12 +1477,13 @@ html[data-workshop-bg] .dh.today .dh-btn b { text-decoration: underline 2px var(
   /* Task rows: the bar takes the full width under the tokens, its text under the right end */
   .task-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: "main actions" "meter meter";
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "rank main" "rank meter" "rank actions";
     gap: 6px 10px;
   }
   .task-row .row-main { grid-area: main; }
-  .task-row .row-actions { grid-area: actions; align-self: start; margin-left: 0; }
+  .task-row .rank { grid-area: rank; }
+  .task-row .row-actions { grid-area: actions; justify-content: flex-end; margin-left: 0; }
   .task-row .meter { grid-area: meter; display: grid; grid-template-columns: 1fr; justify-items: stretch; gap: 3px; }
   .task-row .bar { width: 100%; }
   .task-row .cells { justify-content: space-between; }
@@ -1502,10 +1505,15 @@ html[data-workshop-bg] .dh.today .dh-btn b { text-decoration: underline 2px var(
     padding: 8px 10px;
   }
   .brand { font-size: 1rem; }
-  .plan-select { flex: 1 1 0; max-width: none; padding: 4px 6px; }
+  .plan-select { flex: 1 1 150px; max-width: none; padding: 4px 6px; }
   .spacer { display: none; }
-  .meta { order: 5; flex: 1; font-size: 0.9rem; }
-  .icons { order: 6; }
+  /* Row 1: name and plan; row 2: totals, the status pill, the icons (Design 10a: the pill no longer
+     squeezes the plan name) */
+  /* a line break after the plan select; the totals wrap if they must, so pill and icons stay on row 2 */
+  .top::after { content: ""; order: 4; flex-basis: 100%; }
+  .meta { order: 5; flex: 1 1 0; min-width: 0; white-space: normal; line-height: 1.25; font-size: 0.9rem; }
+  .top .pill { order: 6; }
+  .icons { order: 7; }
   .top .pop { position: static; }
   .top .pop-panel { left: -1px; right: -1px; width: auto; }
   /* Phone: the Look panel is a bottom sheet, at most 75vh; the swatch grid scrolls (Design 7b) */

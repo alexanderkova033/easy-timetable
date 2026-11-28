@@ -21,6 +21,7 @@ import {
   normalizeWeeklyTask,
   weekProgress,
 } from "../tasks/weekly-tasks.js";
+import { reorderArrowsHtml, reorderRowAttrs } from "./reorder.js";
 
 const DAY_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 export const WHEN_LABEL = Object.freeze({ any: "any time", morning: "mornings", afternoon: "afternoons", evening: "evenings" });
@@ -29,6 +30,9 @@ const WHEN_HINT = { any: "", morning: "before 12", afternoon: "12–17", evening
 const LIMITS = { week: { min: 15, max: 20 * 60, step: 15 }, day: { min: 5, max: 180, step: 5 } };
 
 const fmt = formatDuration;
+
+/** The split token: "about 4 × 45m", "3 × 1h", and "1 session" when the week is one session (Design 10a). */
+export const splitText = (task, split) => (split.count === 1 ? "1 session" : describeSplit(task, split));
 
 /** "1h a week", "2h, once", "20m a day" */
 export const amountLabel = d => (d.oneSession ? `${fmt(d.amount)}, once` : `${fmt(d.amount)} a ${d.per}`);
@@ -71,7 +75,7 @@ export function createTaskUi(ctx) {
   const splitLabelFor = d => {
     if (d.per !== "week" || d.oneSession) return null;
     const { size, count } = splitWeekly(d, d.amount, daysInWindow(d.when) || 7);
-    return describeSplit(d, { size, count });
+    return splitText(d, { size, count });
   };
 
   // ---- the composer ----
@@ -314,7 +318,7 @@ export function createTaskUi(ctx) {
     if (task.when !== "any") parts.push(WHEN_LABEL[task.when]);
     // "about N × size" from this week's actual allocation (length.md, "The split")
     if (task.per === "week" && !task.oneSession) {
-      parts.push(info?.count ? describeSplit(task, { size: info.size, count: info.count }) : task.session ? `${fmt(task.session)} sessions` : "auto split");
+      parts.push(info?.count ? splitText(task, { size: info.size, count: info.count }) : task.session ? `${fmt(task.session)} sessions` : "auto split");
     }
     if (task.deadline) parts.push(`by ${formatShortPlanDay(task.deadline)}`);
     return parts.join(" · ");
@@ -352,15 +356,17 @@ export function createTaskUi(ctx) {
     const week = ctx.planWeek(p);
     const progress = weekProgress({ tasks: p.tasks, previewsByDay: week.previewsByDay, allocation: week.allocation, planMondayISO: week.planMonday, now: now() });
     els.taskList.innerHTML = p.tasks
-      .map(task => {
+      .map((task, index) => {
         const info = week.allocation.info.get(task.id);
         const prog = progress.get(task.id);
         const note = proratedNote(task, info);
         return `
-      <div class="row task-row" data-task-row="${escapeAttr(task.id)}">
+      <div class="row task-row" data-task-row="${escapeAttr(task.id)}" ${reorderRowAttrs(task.id, escapeAttr)}>
+        <span class="rank">${index + 1}</span>
         <span class="row-main">${escapeHtml(task.name)}<small class="task-tokens">${escapeHtml(tokensFor(task, info))}</small>${note ? `<small class="task-note">${escapeHtml(note)}</small>` : ""}</span>
         ${meterHtml(task, prog, week.orderedDayIndices)}
         <span class="row-actions">
+          ${reorderArrowsHtml(index, p.tasks.length, task.name, escapeAttr)}
           <button type="button" class="btn btn-sm" data-task-edit="${escapeAttr(task.id)}">Edit</button>
           <button type="button" class="btn btn-sm danger" data-task-delete="${escapeAttr(task.id)}">Delete</button>
         </span>
