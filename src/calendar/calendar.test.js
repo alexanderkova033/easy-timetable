@@ -112,6 +112,16 @@ describe("plan → calendar events", () => {
     expect(surprises.every((e) => e.reminders.overrides.length === 0)).toBe(true);
   });
 
+  it("turning reminders on or off counts as a change to write", () => {
+    const written = make();
+    const desired = make({ remindMinutes: 10 });
+    const days = new Set(written.map((e) => e.start.dateTime.slice(0, 10)));
+    const diff = diffEvents(written, desired, days);
+    expect(diff.update.filter((e) => e.extendedProperties.private.kind === "task")).toHaveLength(2);
+    expect(diff.unchanged).toBe(1);
+    expect(diffEvents(written, make(), days)).toMatchObject({ update: [], unchanged: 3 });
+  });
+
   it("skips days before fromISO", () => {
     expect(make({ fromISO: "2026-12-01" }).map((e) => e.start.dateTime.slice(0, 10))).toEqual(["2026-12-01", "2026-12-01"]);
   });

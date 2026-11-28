@@ -103,7 +103,11 @@ export function eventsForWeek({ timetableId, planMondayISO, orderedDayIndices, p
   return events;
 }
 
+/** Popup reminders as a comparable string (Google may leave out an empty overrides list). */
+const reminderKey = (e) => JSON.stringify((e.reminders?.overrides ?? []).map((o) => [o.method, o.minutes]));
+
 const SAME_FIELDS = (a, b) =>
+  reminderKey(a) === reminderKey(b) &&
   a.summary === b.summary &&
   a.description === b.description &&
   a.start?.dateTime === b.start?.dateTime &&
