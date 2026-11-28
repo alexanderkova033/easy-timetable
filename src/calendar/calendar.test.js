@@ -103,6 +103,15 @@ describe("plan → calendar events", () => {
     expect(surprise.reminders).toEqual({ useDefault: false, overrides: [] });
   });
 
+  it("adds a 10-minute popup reminder to tasks only when asked; surprises never get one", () => {
+    expect(make().every((e) => e.reminders.overrides.length === 0)).toBe(true);
+    const events = make({ remindMinutes: 10 });
+    const tasks = events.filter((e) => e.extendedProperties.private.kind === "task");
+    const surprises = events.filter((e) => e.extendedProperties.private.kind === "surprise");
+    expect(tasks.every((e) => e.reminders.useDefault === false && e.reminders.overrides.length === 1 && e.reminders.overrides[0].method === "popup" && e.reminders.overrides[0].minutes === 10)).toBe(true);
+    expect(surprises.every((e) => e.reminders.overrides.length === 0)).toBe(true);
+  });
+
   it("skips days before fromISO", () => {
     expect(make({ fromISO: "2026-12-01" }).map((e) => e.start.dateTime.slice(0, 10))).toEqual(["2026-12-01", "2026-12-01"]);
   });

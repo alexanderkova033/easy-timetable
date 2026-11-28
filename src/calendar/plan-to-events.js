@@ -37,7 +37,7 @@ function hhmm(minutes) {
   return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}:00`;
 }
 
-function payload({ id, summary, description, dayISO, startMinutes, endMinutes, timeZone, transparent, colorId, kind, key }) {
+function payload({ id, summary, description, dayISO, startMinutes, endMinutes, timeZone, transparent, colorId, kind, key, remindMinutes = null }) {
   const start = `${dayISO}T${hhmm(startMinutes)}`;
   const end = `${dayISO}T${hhmm(endMinutes)}`;
   return {
@@ -48,7 +48,7 @@ function payload({ id, summary, description, dayISO, startMinutes, endMinutes, t
     end: { dateTime: end, timeZone },
     transparency: transparent ? "transparent" : "opaque",
     colorId,
-    reminders: { useDefault: false, overrides: [] },
+    reminders: { useDefault: false, overrides: remindMinutes ? [{ method: "popup", minutes: remindMinutes }] : [] },
     // wStart / wEnd / wTitle record what we wrote, so a later read can tell whether the owner moved or
     // renamed the event in Google (calendar.md §6). They travel with the event, so this works on any device.
     extendedProperties: { private: { [MARKER]: "1", kind, key, wStart: start, wEnd: end, wTitle: summary } },
@@ -65,9 +65,11 @@ function payload({ id, summary, description, dayISO, startMinutes, endMinutes, t
  * @param {string} p.timeZone                    e.g. Intl.DateTimeFormat().resolvedOptions().timeZone
  * @param {string} [p.fromISO]                   skip days before this (don't rewrite the past)
  * @param {(taskId) => string} [p.amountText]    "3h a week" for a task id, for session descriptions
+ * @param {number | null} [p.remindMinutes]       a popup reminder this many minutes before each task (the
+ *   "Remind me 10 min before tasks" setting, off by default); surprises never get one
  * @returns {Array<object>} event payloads
  */
-export function eventsForWeek({ timetableId, planMondayISO, orderedDayIndices, previewsByDay, surprisesByDay = null, timeZone, fromISO = null, amountText = null }) {
+export function eventsForWeek({ timetableId, planMondayISO, orderedDayIndices, previewsByDay, surprisesByDay = null, timeZone, fromISO = null, amountText = null, remindMinutes = null }) {
   const events = [];
   for (const dayIdx of orderedDayIndices) {
     const dayISO = planDayISOForWeekdayIndex(planMondayISO, dayIdx);
@@ -84,7 +86,7 @@ export function eventsForWeek({ timetableId, planMondayISO, orderedDayIndices, p
         description: t.sessionCount
           ? [`Session ${t.sessionIndex} of ${t.sessionCount}`, amountText?.(t.taskId), "Easy Timetable"].filter(Boolean).join(" · ")
           : "Planned by Easy Timetable.",
-        startMinutes: t.startMinutes, endMinutes: t.endMinutes, transparent: false, colorId: COLOR_TASK,
+        startMinutes: t.startMinutes, endMinutes: t.endMinutes, transparent: false, colorId: COLOR_TASK, remindMinutes,
       }));
     }
     const s = surprisesByDay?.get(dayIdx)?.block;
