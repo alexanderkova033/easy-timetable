@@ -1567,6 +1567,7 @@ html[data-workshop-bg] .dh.today .dh-btn b { text-decoration: underline 2px var(
 @media (max-width: 640px) {
   .connect-card { padding: 18px 16px; }
   .account-chip { height: 34px; padding: 0 8px; }
+  .account-chip #accountName { display: none; } /* the dot and ▾ only; the name is in the tooltip */
   .gwrite { justify-content: space-between; }
   /* the Google week in step 1: one day at a time, like the preview */
   #gDayStrip { display: flex; }
