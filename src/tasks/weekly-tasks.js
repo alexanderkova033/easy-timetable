@@ -214,23 +214,48 @@ function windowMinutes(segments, window) {
  * Chooses each task's days for the plan week and returns the sessions per day, for
  * computeWeekPreviews / computeWeekFitDiagnostics ({ tasksByDay }).
  * Tasks go in priority order. A day task takes one session on each of its days that has room. A week task
- * takes `count` days, at most one session a day, spread out: the day furthest from its other sessions, then
- * the one with most room in its time window. What finds no day is returned in `unallocated`.
+ * takes `count` days, at most one session a day, spread around the week (pickDays). What finds no day is
+ * returned in `unallocated`.
+ *
+ * Room is tracked as real free pieces, not a daily total: a session needs one piece long enough inside its
+ * time window, and taking it cuts it out of the tightest piece that holds it (as placement roughly will).
+ * Auto split "fits the gaps" (length.md): it tries the fewest sessions first (each ≤ 90 min), then more and
+ * shorter ones down to 30 min, and keeps the first split that places every session, else the one that places
+ * the most minutes.
  * @returns {{ tasksByDay: Array<Array<object>>, unallocated: Array<{ taskId, name, size, missing }>, info: Map<id, { target, size, count, days, prorated }> }}
  */
 export function allocateWeek({ gapsByDay, tasks, keepBuffer, planMondayISO = null }) {
   const room = gapsByDay.map((gaps) => (gaps.length ? applyReserve(gaps, keepBuffer).segments.map((s) => ({ start: s.start, end: s.end })) : []));
-  const used = Array(7).fill(0);
   const tasksByDay = Array.from({ length: 7 }, () => []);
   const unallocated = [];
   const info = new Map();
 
+  /** The tightest free piece on day d that holds `size` minutes inside `window`, as [index, start] or null. */
+  const findPiece = (pieces, size, window) => {
+    let best = null;
+    pieces.forEach((p, i) => {
+      const s = window ? Math.max(p.start, window.start) : p.start;
+      const e = window ? Math.min(p.end, window.end) : p.end;
+      if (e - s >= size && (!best || e - s < best.len)) best = { i, start: s, len: e - s };
+    });
+    return best;
+  };
+  const carve = (pieces, size, window) => {
+    const hit = findPiece(pieces, size, window);
+    const p = pieces[hit.i];
+    const rest = [];
+    if (hit.start - p.start >= 5) rest.push({ start: p.start, end: hit.start });
+    if (p.end - (hit.start + size) >= 5) rest.push({ start: hit.start + size, end: p.end });
+    return [...pieces.slice(0, hit.i), ...rest, ...pieces.slice(hit.i + 1)];
+  };
+
   for (const task of tasks) {
     const window = WHEN[task.when] ?? null;
     const share = weekShare(task, planMondayISO);
-    const fits = (d, size) => windowMinutes(room[d], window) - used[d] >= size && windowMinutes(room[d], null) - used[d] >= size;
+    const fits = (d, size) => !!findPiece(room[d], size, window);
+    const spare = (d) => windowMinutes(room[d], window);
     const take = (d, size, n, of) => {
-      used[d] += size;
+      room[d] = carve(room[d], size, window);
       tasksByDay[d].push({ id: task.id, name: task.name, min: size, max: size, average: size, window, deadline: task.deadline ?? null, sessionOf: task.id, sessionIndex: n, sessionCount: of });
     };
     if (!share.target) { info.set(task.id, { ...share, size: 0, count: 0 }); continue; }
@@ -243,9 +268,25 @@ export function allocateWeek({ gapsByDay, tasks, keepBuffer, planMondayISO = nul
       continue;
     }
 
-    const split = splitWeekly(task, share.target, share.days.length);
+    const first = splitWeekly(task, share.target, share.days.length);
+    const options = [first];
+    if (!task.session && !task.oneSession) {
+      // Auto: also try more, shorter sessions (never under 30 min, never more than the days available).
+      for (let c = first.count + 1; c <= share.days.length; c += 1) {
+        const size = ceil15(share.target / c);
+        if (size < SESSION_MIN) break;
+        if (!options.some((o) => o.size === size)) options.push({ size, count: c });
+      }
+    }
+    let best = null;
+    for (const opt of options) {
+      const chosen = pickDays({ days: share.days, count: opt.count, fullWeek: share.days.length === 7, fits: (d) => fits(d, opt.size), spare });
+      const minutes = chosen.length * opt.size;
+      if (!best || minutes > best.minutes) best = { split: opt, chosen, minutes };
+      if (chosen.length === opt.count) break;
+    }
+    const { split, chosen } = best;
     info.set(task.id, { ...share, ...split });
-    const chosen = pickDays({ days: share.days, count: split.count, fullWeek: share.days.length === 7, fits: (d) => fits(d, split.size), spare: (d) => windowMinutes(room[d], window) - used[d] });
     // Taken in day order, so session numbers run Monday → Sunday ("Session 2 of 4").
     chosen.sort((a, b) => a - b).forEach((d, i) => take(d, split.size, i + 1, split.count));
     if (chosen.length < split.count) unallocated.push({ taskId: task.id, name: task.name, size: split.size, missing: split.count - chosen.length });

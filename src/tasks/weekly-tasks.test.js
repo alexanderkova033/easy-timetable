@@ -109,9 +109,11 @@ describe("placing a week", () => {
 
   it("higher priority goes first when room is short", () => {
     const gaps = week((i) => (i === 0 ? [gap(540, 630)] : []));
+    // 90 free minutes: A takes its full hour first; B shrinks to a 30-min session in what's left, and its
+    // second session doesn't fit.
     const { alloc } = plan(gaps, [T({ id: "a", name: "A", amount: 60 }), T({ id: "b", name: "B", amount: 60 })]);
-    expect(alloc.tasksByDay[0].map((t) => t.id)).toEqual(["a"]);
-    expect(alloc.unallocated.map((u) => u.taskId)).toEqual(["b"]);
+    expect(alloc.tasksByDay[0].map((t) => [t.id, t.min])).toEqual([["a", 60], ["b", 30]]);
+    expect(alloc.unallocated).toEqual([{ taskId: "b", name: "B", size: 30, missing: 1 }]);
   });
 
   it("feeds the week check, which then sees the real sessions per day", () => {
@@ -229,5 +231,47 @@ describe("spreading around the week (Design's ring rule)", () => {
 
   it("returns fewer days when not enough have room", () => {
     expect(pick(3, { fits: (d) => d === 2 })).toEqual([2]);
+  });
+});
+
+describe("auto split fits the gaps (builder's report, 10a)", () => {
+  it("uses shorter sessions when no evening holds 90 minutes", () => {
+    // Every evening 19:00–20:15: 75 free minutes. 3 h → 2 × 90 can't fit; 3 × 1h does.
+    const gaps = week(() => [gap(1140, 1215)]);
+    const t = T({ id: "s", amount: 180, when: "evening" });
+    const { alloc, w } = plan(gaps, [t]);
+    expect(alloc.unallocated).toEqual([]);
+    expect(alloc.info.get("s")).toMatchObject({ size: 60, count: 3 });
+    expect(placed(w, "s").map((s) => s.duration)).toEqual([60, 60, 60]);
+  });
+
+  it("keeps the fewest sessions when they fit", () => {
+    const gaps = week(() => [gap(1080, 1260)]);
+    expect(plan(gaps, [T({ id: "s", amount: 180, when: "evening" })]).alloc.info.get("s")).toMatchObject({ size: 90, count: 2 });
+  });
+
+  it("a fixed split is never changed", () => {
+    const gaps = week(() => [gap(1140, 1215)]);
+    const { alloc } = plan(gaps, [T({ id: "s", amount: 180, session: 90, when: "evening" })]);
+    expect(alloc.info.get("s")).toMatchObject({ size: 90, count: 2 });
+    expect(alloc.unallocated).toEqual([{ taskId: "s", name: "Spanish", size: 90, missing: 2 }]);
+  });
+
+  it("counts room as pieces, not a daily total", () => {
+    // Only Monday is free, as three 40-minute pieces: 2 h in total, but no piece holds 1 h. A total-minutes
+    // check would book "1 h a week" there and fail at placement. Now 1 × 1h is refused, and the best it can do
+    // is one 30-min session (one a day at most), with the other 30 min reported as not fitting.
+    const gaps = week((i) => (i === 0 ? [gap(540, 580), gap(600, 640), gap(660, 700)] : []));
+    const { alloc } = plan(gaps, [T({ id: "s", amount: 60 })]);
+    expect(alloc.info.get("s")).toMatchObject({ size: 30, count: 2 });
+    expect(alloc.tasksByDay[0].map((t) => t.min)).toEqual([30]);
+    expect(alloc.unallocated).toEqual([{ taskId: "s", name: "Spanish", size: 30, missing: 1 }]);
+  });
+
+  it("taking a session uses up its piece for the next task", () => {
+    const gaps = week((i) => (i === 0 ? [gap(540, 600)] : []));
+    const { alloc } = plan(gaps, [T({ id: "a", name: "A", amount: 60 }), T({ id: "b", name: "B", amount: 30 })]);
+    expect(alloc.tasksByDay[0].map((t) => t.id)).toEqual(["a"]);
+    expect(alloc.unallocated.map((u) => u.taskId)).toEqual(["b"]);
   });
 });
