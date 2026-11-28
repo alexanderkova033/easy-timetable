@@ -15,6 +15,9 @@ export const SCOPES = [
   "https://www.googleapis.com/auth/calendar.app.created",
 ];
 export const APP_CALENDAR_NAME = "Easy Timetable";
+/** Planning needs these two; without the third (calendar.app.created) the app plans but can't write. */
+export const READ_SCOPES = SCOPES.slice(0, 2);
+export const WRITE_SCOPE = SCOPES[2];
 const API = "https://www.googleapis.com/calendar/v3";
 const GIS_SRC = "https://accounts.google.com/gsi/client";
 
@@ -39,13 +42,18 @@ export function loadGis(doc = document) {
 
 /**
  * @param {{ clientId: string, oauth2?: object, now?: () => number }} opts  oauth2 defaults to google.accounts.oauth2
- * @returns {{ getToken(opts?: { interactive?: boolean }): Promise<string>, signOut(): void, hasToken(): boolean }}
+ * A grant with both read scopes but without calendar.app.created is accepted: the app plans read-only and
+ * canWrite() says so; getToken({ interactive: true, askAgain: true }) asks for the missing permission again.
+ * A grant missing a read scope is refused, with `missing` listing what's absent.
+ * @returns {{ getToken(opts?: { interactive?: boolean, askAgain?: boolean }): Promise<string>, signOut(): void, hasToken(): boolean,
+ *   canWrite(): boolean, grantedScopes(): string[] }}
  */
 export function createAuth({ clientId, oauth2 = globalThis.google?.accounts?.oauth2, now = () => Date.now() }) {
   if (!clientId) throw new Error("Missing Google OAuth client id.");
   let token = null;
   let expiresAt = 0;
   let pending = null;
+  let granted = [];
   const client = oauth2.initTokenClient({
     client_id: clientId,
     scope: SCOPES.join(" "),
@@ -53,23 +61,29 @@ export function createAuth({ clientId, oauth2 = globalThis.google?.accounts?.oau
   });
   return {
     hasToken: () => !!token && now() < expiresAt,
-    /** Interactive: may open Google's consent popup (call from a click). Silent: no popup; fails if consent is needed. */
-    getToken({ interactive = false } = {}) {
-      if (token && now() < expiresAt - 60_000) return Promise.resolve(token);
+    canWrite: () => granted.includes(WRITE_SCOPE),
+    grantedScopes: () => [...granted],
+    /**
+     * Interactive: may open Google's consent popup (call from a click). Silent: no popup; fails if consent is needed.
+     * askAgain: show the consent screen even with a valid token, to ask for a permission that was left out.
+     */
+    getToken({ interactive = false, askAgain = false } = {}) {
+      if (!askAgain && token && now() < expiresAt - 60_000) return Promise.resolve(token);
       if (pending) return pending;
       pending = new Promise((resolve, reject) => {
         client.callback = (resp) => {
           pending = null;
           if (resp?.error || !resp?.access_token) { reject(new Error(resp?.error_description || resp?.error || "Google sign-in failed.")); return; }
-          const granted = String(resp.scope ?? "").split(" ");
-          const missing = SCOPES.filter((s) => !granted.includes(s));
-          if (missing.length) { reject(Object.assign(new Error("Some calendar permissions weren't granted."), { missing })); return; }
+          const got = String(resp.scope ?? "").split(" ");
+          const missing = SCOPES.filter((s) => !got.includes(s));
+          if (READ_SCOPES.some((s) => !got.includes(s))) { reject(Object.assign(new Error("Some calendar permissions weren't granted."), { missing })); return; }
+          granted = SCOPES.filter((s) => got.includes(s));
           token = resp.access_token;
           expiresAt = now() + Number(resp.expires_in ?? 3600) * 1000;
           resolve(token);
         };
         client.error_callback = (err) => { pending = null; reject(new Error(err?.message || err?.type || "Google sign-in was closed.")); };
-        client.requestAccessToken({ prompt: interactive ? "" : "none" });
+        client.requestAccessToken({ prompt: askAgain ? "consent" : interactive ? "" : "none" });
       });
       return pending;
     },
@@ -77,6 +91,7 @@ export function createAuth({ clientId, oauth2 = globalThis.google?.accounts?.oau
       if (token && oauth2.revoke) oauth2.revoke(token, () => {});
       token = null;
       expiresAt = 0;
+      granted = [];
     },
   };
 }
@@ -147,6 +162,15 @@ export function createCalendarApi({ getToken, fetchImpl = globalThis.fetch.bind(
       }
       const created = await call("POST", "/calendars", { body: { summary: APP_CALENDAR_NAME, description: "Tasks and surprises planned by Easy Timetable.", timeZone } });
       return created.id;
+    },
+
+    /** Deletes the app's own calendar (calendar.app.created allows it for the one we made). Already gone is fine. */
+    async deleteAppCalendar({ calendarId }) {
+      try {
+        await call("DELETE", `/calendars/${encodeURIComponent(calendarId)}`);
+      } catch (e) {
+        if (!(e instanceof CalendarApiError) || (e.status !== 404 && e.status !== 410)) throw e;
+      }
     },
 
     /** Our events in the app calendar between two instants (wall-clock times in timeZone). */

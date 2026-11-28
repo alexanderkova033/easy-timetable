@@ -32,7 +32,10 @@ describe("fake Google under the real API", () => {
     const g = createFakeGoogle({ storage: null });
     g.control.grant(SCOPES.slice(0, 2));
     const a2 = createAuth({ clientId: "fake", oauth2: g.oauth2 });
-    await expect(a2.getToken({ interactive: true })).rejects.toMatchObject({ missing: [SCOPES[2]] });
+    await a2.getToken({ interactive: true });
+    expect(a2.canWrite()).toBe(false);
+    g.control.grant([SCOPES[0], SCOPES[2]]);
+    await expect(createAuth({ clientId: "fake", oauth2: g.oauth2 }).getToken({ interactive: true })).rejects.toMatchObject({ missing: [SCOPES[1]] });
     g.control.failAuth("popup_closed");
     await expect(createAuth({ clientId: "fake", oauth2: g.oauth2 }).getToken({ interactive: true })).rejects.toThrow("popup_closed");
   });
@@ -82,6 +85,14 @@ describe("fake Google under the real API", () => {
     expect(r1.created).toBe(1);
     expect(r2.created).toBe(1);
     expect(g.control.events()).toHaveLength(1);
+  });
+
+  it("deletes the app calendar (and doesn't mind if it's already gone)", async () => {
+    const { g, api } = await setup();
+    const id = await api.ensureAppCalendar({ knownId: null, timeZone: TZ });
+    await api.deleteAppCalendar({ calendarId: id });
+    expect(Object.keys(g.control.state().appCalendars)).toEqual([]);
+    await expect(api.deleteAppCalendar({ calendarId: id })).resolves.toBeUndefined();
   });
 
   it("notices a deleted app calendar, and answers 503 when told to fail", async () => {

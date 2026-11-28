@@ -44,6 +44,22 @@ describe("sign-in", () => {
     await expect(auth.getToken({ interactive: true })).rejects.toMatchObject({ missing: [SCOPES[1], SCOPES[2]] });
   });
 
+  it("accepts a read-only grant: it plans, canWrite() is false, and askAgain shows the consent screen", async () => {
+    const o = fakeOauth2([{ ...ok, scope: SCOPES.slice(0, 2).join(" ") }, { ...ok, access_token: "tok2" }]);
+    const auth = createAuth({ clientId: "id", oauth2: o });
+    expect(await auth.getToken({ interactive: true })).toBe("tok1");
+    expect(auth.canWrite()).toBe(false);
+    expect(auth.grantedScopes()).toEqual(SCOPES.slice(0, 2));
+    expect(await auth.getToken({ interactive: true, askAgain: true })).toBe("tok2");
+    expect(o.calls.map((c) => c.prompt)).toEqual(["", "consent"]);
+    expect(auth.canWrite()).toBe(true);
+  });
+
+  it("still refuses a grant without a read permission", async () => {
+    const auth = createAuth({ clientId: "id", oauth2: fakeOauth2([{ ...ok, scope: [SCOPES[0], SCOPES[2]].join(" ") }]) });
+    await expect(auth.getToken({ interactive: true })).rejects.toMatchObject({ missing: [SCOPES[1]] });
+  });
+
   it("reports a closed popup and an error response", async () => {
     await expect(createAuth({ clientId: "id", oauth2: fakeOauth2([{ popupClosed: true }]) }).getToken({ interactive: true })).rejects.toThrow(/closed/);
     await expect(createAuth({ clientId: "id", oauth2: fakeOauth2([{ error: "access_denied" }]) }).getToken({ interactive: true })).rejects.toThrow("access_denied");

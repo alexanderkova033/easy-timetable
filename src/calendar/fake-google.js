@@ -137,6 +137,11 @@ export function createFakeGoogle({ seed = {}, persistKey = null, storage = globa
         const c = appCal(m[1]);
         return c ? json(200, { id: c.id, summary: c.summary }) : json(404, { error: { message: "Not Found" } });
       }
+      if (m && method === "DELETE") {
+        if (!appCal(m[1])) return json(404, { error: { message: "Not Found" } });
+        delete state.appCalendars[m[1]];
+        return json(204, null);
+      }
       if (path === "/calendars" && method === "POST") {
         const id = `et${state.nextId++}@group.calendar.google.com`;
         state.appCalendars[id] = { id, summary: body.summary, events: {} };
