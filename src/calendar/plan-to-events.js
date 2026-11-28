@@ -64,9 +64,10 @@ function payload({ id, summary, description, dayISO, startMinutes, endMinutes, t
  * @param {Map<number, { block: object|null }>} [p.surprisesByDay]   from computeWeekSurprises
  * @param {string} p.timeZone                    e.g. Intl.DateTimeFormat().resolvedOptions().timeZone
  * @param {string} [p.fromISO]                   skip days before this (don't rewrite the past)
+ * @param {(taskId) => string} [p.amountText]    "3h a week" for a task id, for session descriptions
  * @returns {Array<object>} event payloads
  */
-export function eventsForWeek({ timetableId, planMondayISO, orderedDayIndices, previewsByDay, surprisesByDay = null, timeZone, fromISO = null }) {
+export function eventsForWeek({ timetableId, planMondayISO, orderedDayIndices, previewsByDay, surprisesByDay = null, timeZone, fromISO = null, amountText = null }) {
   const events = [];
   for (const dayIdx of orderedDayIndices) {
     const dayISO = planDayISOForWeekdayIndex(planMondayISO, dayIdx);
@@ -79,7 +80,10 @@ export function eventsForWeek({ timetableId, planMondayISO, orderedDayIndices, p
       events.push(payload({
         id: eventIdFor(key), key, kind: "task", dayISO, timeZone,
         summary: t.taskName,
-        description: "Planned by Easy Timetable.",
+        // length.md: "Session 2 of 4 · 3 h a week · Easy Timetable" for weekly-amount tasks.
+        description: t.sessionCount
+          ? [`Session ${t.sessionIndex} of ${t.sessionCount}`, amountText?.(t.taskId), "Easy Timetable"].filter(Boolean).join(" · ")
+          : "Planned by Easy Timetable.",
         startMinutes: t.startMinutes, endMinutes: t.endMinutes, transparent: false, colorId: COLOR_TASK,
       }));
     }
