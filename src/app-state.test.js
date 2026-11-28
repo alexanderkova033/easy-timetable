@@ -242,6 +242,27 @@ describe("the Google Calendar link per timetable", () => {
     expect("token" in c).toBe(false);
   });
 
+  it("keeps frozen sessions, dropped pins, skipped free time and the reminder setting, cleaned", () => {
+    const c = migrateToAppState(save({
+      source: "google",
+      frozen: {
+        mondayISO: "2026-12-07",
+        gapsByDay: [[], [], [], [], [], [], []],
+        sessions: [{ taskId: 12, dayIdx: 1, startMinutes: 1080, endMinutes: 1140 }, { taskId: 13, dayIdx: 9, startMinutes: 0, endMinutes: 60 }, { taskId: 14, dayIdx: 2, startMinutes: 600, endMinutes: 590 }],
+      },
+      unpinned: [{ id: "e1", mondayISO: "2026-12-07" }, { id: 5 }],
+      skipped: [{ dayISO: "2026-12-08", startMinutes: 540 }, { dayISO: "bad", startMinutes: 1 }],
+      remind: true,
+    })).profiles[0].calendar;
+    expect(c.frozen.sessions).toEqual([{ taskId: "12", dayIdx: 1, startMinutes: 1080, endMinutes: 1140 }]);
+    expect(c.unpinned).toEqual([{ id: "e1", mondayISO: "2026-12-07" }]);
+    expect(c.skipped).toEqual([{ dayISO: "2026-12-08", startMinutes: 540 }]);
+    expect(c.remind).toBe(true);
+    const old = migrateToAppState(save({ source: "google", frozen: { mondayISO: "2026-12-07", gapsByDay: [[], [], [], [], [], [], []] } })).profiles[0].calendar;
+    expect(old.frozen.sessions).toEqual([]);
+    expect(old).toMatchObject({ unpinned: [], skipped: [], remind: false });
+  });
+
   it("falls back to Design's defaults for settings out of range", () => {
     const c = migrateToAppState(save({ source: "google", settings: { minGap: 20, room: 5, window: { start: 900, end: 910 } } })).profiles[0].calendar;
     expect(c.settings).toMatchObject({ minGap: 30, room: 10, window: { start: 480, end: 1320 } });

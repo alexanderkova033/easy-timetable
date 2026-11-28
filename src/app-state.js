@@ -19,7 +19,11 @@ const strings = (v, max) => (Array.isArray(v) ? [...new Set(v.filter(x => typeof
  * - writtenIds: event ids we wrote and haven't removed ourselves, for ownerChanges();
  * - account: the Google account's name for the header chip (its primary calendar id);
  * - lastRead: the plan week's busy times as last read, so the plan shows offline and after a reload;
- * - frozen: the free time a week was written with, so a later change in Google never reshuffles it (§6);
+ * - frozen: what a week was written with: its free time and its sessions, which stay fixed so a later
+ *   change in Google never reshuffles the week (§6);
+ * - unpinned: events the owner moved in Google whose pin was dropped because the task was edited;
+ * - skipped: free blocks marked "Don't plan here" (for that week only);
+ * - remind: "Remind me 10 min before tasks" (off by default);
  * - manualChosen: the person chose to draw by hand (otherwise an empty plan offers Google first).
  */
 export function normalizeCalendarLink(raw, { hasGaps = false } = {}) {
@@ -34,10 +38,25 @@ export function normalizeCalendarLink(raw, { hasGaps = false } = {}) {
             .map(b => ({ startMs: b.startMs, endMs: b.endMs })),
         }
       : null;
+  const minutes = v => Number.isFinite(v) && v >= 0 && v <= 1440;
   const frozen =
     c.frozen && ISO_DAY.test(c.frozen.mondayISO ?? "") && Array.isArray(c.frozen.gapsByDay) && c.frozen.gapsByDay.length === 7
-      ? { mondayISO: c.frozen.mondayISO, gapsByDay: c.frozen.gapsByDay.map(d => (Array.isArray(d) ? d : [])) }
+      ? {
+          mondayISO: c.frozen.mondayISO,
+          gapsByDay: c.frozen.gapsByDay.map(d => (Array.isArray(d) ? d : [])),
+          sessions: (Array.isArray(c.frozen.sessions) ? c.frozen.sessions : [])
+            .filter(x => x && x.taskId != null && Number.isInteger(x.dayIdx) && x.dayIdx >= 0 && x.dayIdx < 7 && minutes(x.startMinutes) && minutes(x.endMinutes) && x.endMinutes > x.startMinutes)
+            .map(x => ({ taskId: String(x.taskId), dayIdx: x.dayIdx, startMinutes: x.startMinutes, endMinutes: x.endMinutes })),
+        }
       : null;
+  const unpinned = (Array.isArray(c.unpinned) ? c.unpinned : [])
+    .filter(u => typeof u?.id === "string" && ISO_DAY.test(u?.mondayISO ?? ""))
+    .map(u => ({ id: u.id, mondayISO: u.mondayISO }))
+    .slice(-200);
+  const skipped = (Array.isArray(c.skipped) ? c.skipped : [])
+    .filter(x => ISO_DAY.test(x?.dayISO ?? "") && minutes(x?.startMinutes))
+    .map(x => ({ dayISO: x.dayISO, startMinutes: x.startMinutes }))
+    .slice(-200);
   return {
     source: c.source === "google" ? "google" : "manual",
     busyCalendarIds: strings(c.busyCalendarIds, 50),
@@ -47,6 +66,9 @@ export function normalizeCalendarLink(raw, { hasGaps = false } = {}) {
     account: typeof c.account === "string" && c.account ? c.account : null,
     lastRead,
     frozen,
+    unpinned,
+    skipped,
+    remind: c.remind === true,
     manualChosen: c.manualChosen === true || hasGaps,
   };
 }
@@ -296,7 +318,7 @@ export function addProfile(app, name) {
     tasks: base.tasks.map((t) => ({ ...t, id: t.id })),
     taskModelNote: false,
     // A new plan shares the Google link and settings, but writes its own events and reads its own weeks.
-    calendar: { ...base.calendar, writtenIds: [], lastRead: null, frozen: null },
+    calendar: { ...base.calendar, writtenIds: [], lastRead: null, frozen: null, unpinned: [], skipped: [] },
     activityPool: base.activityPool.map((a) => ({ ...a, tags: [...a.tags] })),
     surprisesByDay: {}, // a new timetable draws its own surprises
   });
