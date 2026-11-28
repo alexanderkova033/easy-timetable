@@ -15,16 +15,18 @@ export function orderedWeekdayIndices(weekStartsOn) {
  * @param {boolean} opts.keepBuffer
  * @param {string | null | undefined} opts.planWeekMondayISO
  * @param {number} opts.weekStartsOn
+ * @param {Array<Array<object>>} [opts.tasksByDay]  sessions already chosen per day (weekly-amount tasks,
+ *   from allocateWeek); when given, they're placed as they are instead of filtering `tasks`
  */
 export function computeWeekPreviews(opts) {
-  const { gapsByDay, tasks, generationStyle, keepBuffer, planWeekMondayISO, weekStartsOn } = opts;
+  const { gapsByDay, tasks, generationStyle, keepBuffer, planWeekMondayISO, weekStartsOn, tasksByDay = null } = opts;
   const order = orderedWeekdayIndices(weekStartsOn);
   const planMonday = normalizePlanWeekMondayISO(planWeekMondayISO) ?? null;
   const previewsByDay = new Map();
   for (const dayIdx of order) {
     const gaps = Array.isArray(gapsByDay[dayIdx]) ? gapsByDay[dayIdx] : [];
     const planDayISO = planMonday ? planDayISOForWeekdayIndex(planMonday, dayIdx) : null;
-    const tasksForDay = filterTasksForPlanDayAndWeekday(tasks, planDayISO, dayIdx);
+    const tasksForDay = tasksByDay ? tasksByDay[dayIdx] ?? [] : filterTasksForPlanDayAndWeekday(tasks, planDayISO, dayIdx);
     const plan = gaps.length
       ? buildPreviewPlan({
           gaps,

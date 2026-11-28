@@ -37,11 +37,14 @@ const DAY_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
  * whose maximum does, else the one with least room to spare), so `minNeed > usable` and
  * `maxNeed > usable` still mean "some day won't fit" / "some day is tight".
  */
-export function computeWeekFitDiagnostics({ gapsByDay, tasks, keepBuffer, planWeekMondayISO = null, generationStyle = null }) {
+export function computeWeekFitDiagnostics({ gapsByDay, tasks, keepBuffer, planWeekMondayISO = null, generationStyle = null, tasksByDay: givenByDay = null }) {
   const planMonday = normalizePlanWeekMondayISO(planWeekMondayISO) ?? null;
-  const tasksByDay = gapsByDay.map((_, dayIdx) =>
-    filterTasksForPlanDayAndWeekday(tasks, planMonday ? planDayISOForWeekdayIndex(planMonday, dayIdx) : null, dayIdx),
-  );
+  // Weekly-amount tasks arrive as sessions already assigned to days (allocateWeek); old-style tasks are filtered per day.
+  const tasksByDay = givenByDay
+    ? gapsByDay.map((_, dayIdx) => givenByDay[dayIdx] ?? [])
+    : gapsByDay.map((_, dayIdx) =>
+        filterTasksForPlanDayAndWeekday(tasks, planMonday ? planDayISOForWeekdayIndex(planMonday, dayIdx) : null, dayIdx),
+      );
   const dayDiags = gapsByDay.map((gaps, dayIdx) => computeFitDiagnostics({ gaps, tasks: tasksByDay[dayIdx], keepBuffer }));
   const largestGap = dayDiags.length ? Math.max(...dayDiags.map((d) => d.largestGap)) : 0;
 

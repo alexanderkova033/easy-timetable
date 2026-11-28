@@ -31,14 +31,18 @@ export function previewDurationForTask(task) {
   return clamp(Math.round((task.min + task.max) / 2 / 5) * 5, task.min, task.max);
 }
 
-export function chooseSegmentIndex(segments, duration, style, gapUse) {
+/** The part of a segment inside a task's time-of-day window (or the whole segment without one). */
+export function clipToWindow(segment, window) {
+  if (!window) return segment;
+  return { ...segment, start: Math.max(segment.start, window.start), end: Math.min(segment.end, window.end) };
+}
+
+export function chooseSegmentIndex(segments, duration, style, gapUse, window = null) {
   const candidates = segments
-    .map((segment, index) => ({
-      ...segment,
-      index,
-      length: segment.end - segment.start,
-      use: gapUse[segment.gapId] || 0,
-    }))
+    .map((segment, index) => {
+      const s = clipToWindow(segment, window);
+      return { ...s, index, length: s.end - s.start, use: gapUse[segment.gapId] || 0 };
+    })
     .filter((segment) => segment.length >= duration);
 
   if (!candidates.length) return -1;
@@ -97,19 +101,22 @@ export function buildPreviewPlan({ gaps, tasks, generationStyle, keepBuffer }) {
 
   orderedTasks.forEach((task, index) => {
     const duration = previewDurationForTask(task);
-    const segmentIndex = chooseSegmentIndex(segments, duration, style, gapUse);
+    const window = task.window ?? null;
+    const segmentIndex = chooseSegmentIndex(segments, duration, style, gapUse, window);
     if (segmentIndex === -1) {
       unscheduled.push({ taskId: task.id, taskName: task.name, duration });
       return;
     }
     const chosen = segments.splice(segmentIndex, 1)[0];
-    const start = placeWithinSegment(chosen, duration, style, index);
+    // Place inside the window, but cut leftovers from the whole segment so time outside the window stays free.
+    const start = placeWithinSegment(clipToWindow(chosen, window), duration, style, index);
     const end = start + duration;
     scheduled.push({
       taskId: task.id,
       taskName: task.name,
       duration,
       deadline: task.deadline ?? null,
+      ...(task.sessionCount ? { sessionIndex: task.sessionIndex, sessionCount: task.sessionCount } : {}),
       startMinutes: start,
       endMinutes: end,
       start: toTime(start),
