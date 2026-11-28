@@ -56,6 +56,14 @@
       <button type="button" class="icon-btn" id="undoBtn" hidden title="Undo (Ctrl+Z)" aria-label="Undo">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
       </button>
+      <details class="pop" id="accountPop" hidden>
+        <summary class="account-chip" title="Google Calendar"><span class="dot" aria-hidden="true"></span><span id="accountName">Google</span> <span aria-hidden="true">▾</span></summary>
+        <div class="pop-panel menu" role="menu" aria-label="Google Calendar">
+          <button type="button" role="menuitem" class="menu-item" id="gRefreshBtn">Refresh now</button>
+          <button type="button" role="menuitem" class="menu-item" id="gSettingsBtn">Calendars and settings…</button>
+          <button type="button" role="menuitem" class="menu-item" id="gDisconnectBtn">Disconnect…</button>
+        </div>
+      </details>
       <details class="pop" id="lookPop">
         <summary class="icon-btn" title="Look" aria-label="Look: background, text size and motion">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" class="fill"/></svg>
@@ -114,6 +122,8 @@
     <button type="button" class="link-btn" id="notifyNextBtn">Notify me 10 min before</button>
   </p>
 
+  <p class="next-up note-line" id="gLine" role="status" hidden></p>
+
   <p class="next-up note-line" id="taskModelNote" hidden>
     <span>Tasks now use a weekly amount.</span>
     <button type="button" class="link-btn" data-note-go>Check yours →</button>
@@ -134,6 +144,42 @@
     </nav>
 
     <section class="step-panel" id="step1Panel" data-step-panel="1">
+      <div class="connect-wrap" id="connectCard" hidden>
+        <div class="card connect-card">
+          <h2>Start from your calendar</h2>
+          <p class="lead">Easy Timetable reads when you're busy and plans around it. It sees only busy and free times, not what your events are called.</p>
+          <p class="connect-actions">
+            <button type="button" class="btn primary" id="connectGoogleBtn">Connect Google Calendar</button>
+          </p>
+          <p class="connect-state" id="connectState" aria-live="polite" hidden></p>
+          <p><button type="button" class="link-btn" id="drawByHandBtn">Or draw your free time by hand</button></p>
+          <p class="muted connect-small">Your calendar goes from Google straight to this browser. There's no Easy Timetable server, and nothing is stored anywhere else. You can disconnect at any time.</p>
+        </div>
+        <div class="card stale-week" id="staleWeek" hidden></div>
+      </div>
+
+      <div id="googleStep1" hidden>
+        <div class="step-head">
+          <div>
+            <h2>Your free time</h2>
+            <p class="lead">Read from Google. Change what counts as busy, or the hours to plan between.</p>
+          </div>
+        </div>
+        <div class="gtime-grid">
+          <section class="card gsettings" id="gSettings" aria-label="From your calendar"></section>
+          <section class="card gweek-card">
+            <div class="weekhead">
+              <h3 id="gWeekTitle">Week</h3>
+              <span class="muted" id="gWeekSummary"></span>
+              <span class="legend" aria-label="Legend"><span><i class="lg-busy"></i>Busy</span><span><i class="lg-free"></i>Free</span></span>
+            </div>
+            <div class="chips daystrip" id="gDayStrip" role="tablist" aria-label="Day to show"></div>
+            <div class="calendar-shell"><div class="calendar-grid" id="gWeekGrid"></div></div>
+          </section>
+        </div>
+      </div>
+
+      <div id="manualStep1">
       <div class="step-head">
         <div>
           <h2>Your free time</h2>
@@ -189,6 +235,8 @@
           <h3 id="gapListTitle">Free time on Monday</h3>
           <div class="rows" id="gapList"></div>
         </section>
+      </div>
+
       </div>
 
       <div class="panel-foot">
@@ -315,6 +363,7 @@
             <div class="fit-issues" id="fitIssues" aria-live="polite"></div>
           </div>
           <section class="card week-card">
+            <div class="gwrite" id="gWriteBar" hidden></div>
             <div class="weekhead">
               <span class="week-nav">
                 <button type="button" class="arw" id="prevWeekBtn" aria-label="Previous week" title="Previous week">‹</button>
@@ -322,7 +371,7 @@
                 <button type="button" class="arw" id="nextWeekBtn" aria-label="Next week" title="Next week">›</button>
                 <button type="button" class="btn btn-sm" id="thisWeekBtn" hidden>This week</button>
               </span>
-              <span class="legend" aria-label="Legend"><span><i class="lg-free"></i>Free</span><span><i class="lg-task"></i>Task</span><span id="legendSurprise" hidden><i class="lg-sur"></i>✦ Surprise</span></span>
+              <span class="legend" aria-label="Legend"><span><i class="lg-free"></i>Free</span><span id="legendBusy" hidden><i class="lg-busy"></i>Busy</span><span><i class="lg-task"></i>Task</span><span id="legendSurprise" hidden><i class="lg-sur"></i>✦ Surprise</span></span>
               <span class="week-tools">
                 <button type="button" class="btn btn-sm" id="exportIcsBtn" title="Download .ics (Apple/Google Calendar)">.ics</button>
                 <button type="button" class="btn btn-sm" id="copyWeekTextBtn" title="Copy the week as plain text">Copy text</button>
@@ -369,6 +418,7 @@
                 <button type="button" class="btn btn-sm" id="themeClear">Clear</button>
               </div>
             </div>
+            <div class="gnotes" id="gNotes" hidden></div>
             <div class="preview-summary" id="previewSummary"></div>
             <div class="unscheduled-list" id="unscheduledList"></div>
           </section>
@@ -397,6 +447,16 @@
   <div class="dialog-actions">
     <button type="button" class="btn" id="onboardingDismiss">Close</button>
     <button type="button" class="btn primary" id="onboardingStartStep1">Start with Time</button>
+  </div>
+</dialog>
+
+<dialog id="disconnectDialog" class="dialog" aria-labelledby="disconnectTitle">
+  <h2 id="disconnectTitle">Disconnect Google Calendar?</h2>
+  <p>Easy Timetable stops reading your calendar and forgets the sign-in. Your plans, tasks and ideas stay in this browser.</p>
+  <p class="muted">The “Easy Timetable” calendar stays in Google. To remove it, delete it in Google Calendar's settings.</p>
+  <div class="dialog-actions">
+    <button type="button" class="btn" id="disconnectCancel">Cancel</button>
+    <button type="button" class="btn primary" id="disconnectConfirm">Disconnect</button>
   </div>
 </dialog>
 
