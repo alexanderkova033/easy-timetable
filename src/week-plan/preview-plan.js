@@ -94,10 +94,29 @@ export function buildPreviewPlan({ gaps, tasks, generationStyle, keepBuffer }) {
   const style = generationStyle;
   const { reserve, segments: initialSegments } = applyReserve(gaps, keepBuffer);
   const segments = initialSegments.map((s) => ({ ...s }));
-  const orderedTasks = orderTasksForStyle(tasks, style);
   const scheduled = [];
   const unscheduled = [];
   const gapUse = {};
+  // Fixed sessions (allocateWeek's `fixed`) go exactly where they are, first; the rest fit around them.
+  const sessionFields = (task) => (task.sessionCount ? { sessionIndex: task.sessionIndex, sessionCount: task.sessionCount } : {});
+  for (const task of tasks.filter((t) => Number.isFinite(t.fixedStart))) {
+    const duration = previewDurationForTask(task);
+    const start = task.fixedStart;
+    const end = start + duration;
+    const i = segments.findIndex((sg) => sg.start <= start && sg.end >= end);
+    if (i !== -1) pushLeftovers(segments, segments.splice(i, 1)[0], start, end);
+    else {
+      // Outside the free time (e.g. moved there by the owner): still shown, and nothing else goes over it.
+      for (let k = segments.length - 1; k >= 0; k -= 1) {
+        const sg = segments[k];
+        if (end <= sg.start || start >= sg.end) continue;
+        segments.splice(k, 1);
+        pushLeftovers(segments, sg, Math.max(start, sg.start), Math.min(end, sg.end));
+      }
+    }
+    scheduled.push({ taskId: task.id, taskName: task.name, duration, deadline: task.deadline ?? null, ...sessionFields(task), fixed: true, startMinutes: start, endMinutes: end, start: toTime(start), end: toTime(end) });
+  }
+  const orderedTasks = orderTasksForStyle(tasks.filter((t) => !Number.isFinite(t.fixedStart)), style);
 
   orderedTasks.forEach((task, index) => {
     const duration = previewDurationForTask(task);

@@ -222,13 +222,32 @@ function windowMinutes(segments, window) {
  * Auto split "fits the gaps" (length.md): it tries the fewest sessions first (each ≤ 90 min), then more and
  * shorter ones down to 30 min, and keeps the first split that places every session, else the one that places
  * the most minutes.
+ * `fixed`: sessions that must stay where they are ({ taskId, dayIdx, startMinutes, endMinutes }: written to Google, or moved
+ * there by the owner). They're cut out of room first, count toward their task's days and minutes, and come back in
+ * tasksByDay with `fixedStart` so the preview places them exactly.
  * @returns {{ tasksByDay: Array<Array<object>>, unallocated: Array<{ taskId, name, size, missing }>, info: Map<id, { target, size, count, days, prorated }> }}
  */
-export function allocateWeek({ gapsByDay, tasks, keepBuffer, planMondayISO = null }) {
+export function allocateWeek({ gapsByDay, tasks, keepBuffer, planMondayISO = null, fixed = [] }) {
   const room = gapsByDay.map((gaps) => (gaps.length ? applyReserve(gaps, keepBuffer).segments.map((s) => ({ start: s.start, end: s.end })) : []));
   const tasksByDay = Array.from({ length: 7 }, () => []);
   const unallocated = [];
   const info = new Map();
+
+  // Fixed sessions (already written, or moved by the owner): cut out of room first, at exactly their time,
+  // and placed by the preview where they are (fixedStart). They count toward their task's share below.
+  const known = new Map(tasks.map((t) => [String(t.id), t]));
+  const fixedByTask = new Map();
+  for (const f of fixed) {
+    const task = known.get(String(f.taskId));
+    if (!task || !(f.dayIdx >= 0 && f.dayIdx < 7) || !(f.endMinutes > f.startMinutes)) continue;
+    const list = fixedByTask.get(task.id) ?? [];
+    if (list.some((x) => x.dayIdx === f.dayIdx)) continue; // one session a day still holds
+    list.push(f);
+    fixedByTask.set(task.id, list);
+    room[f.dayIdx] = cutOut(room[f.dayIdx], f.startMinutes, f.endMinutes);
+    const size = f.endMinutes - f.startMinutes;
+    tasksByDay[f.dayIdx].push({ id: task.id, name: task.name, min: size, max: size, average: size, window: null, deadline: task.deadline ?? null, sessionOf: task.id, fixedStart: f.startMinutes, fixed: true });
+  }
 
   /** The tightest free piece on day d that holds `size` minutes inside `window`, as [index, start] or null. */
   const findPiece = (pieces, size, window) => {
@@ -251,19 +270,31 @@ export function allocateWeek({ gapsByDay, tasks, keepBuffer, planMondayISO = nul
 
   for (const task of tasks) {
     const window = WHEN[task.when] ?? null;
-    const share = weekShare(task, planMondayISO);
+    const share0 = weekShare(task, planMondayISO);
+    const fixedHere = fixedByTask.get(task.id) ?? [];
+    const fixedDays = new Set(fixedHere.map((f) => f.dayIdx));
+    const fixedMinutes = fixedHere.reduce((m, f) => m + (f.endMinutes - f.startMinutes), 0);
+    // What's left to place once the fixed sessions are counted: their days and their minutes.
+    const share = fixedHere.length
+      ? { ...share0, days: share0.days.filter((d) => !fixedDays.has(d)), target: task.per === "day" ? share0.target : Math.max(0, share0.target - fixedMinutes) }
+      : share0;
     const fits = (d, size) => !!findPiece(room[d], size, window);
     const spare = (d) => windowMinutes(room[d], window);
     const take = (d, size, n, of) => {
       room[d] = carve(room[d], size, window);
       tasksByDay[d].push({ id: task.id, name: task.name, min: size, max: size, average: size, window, deadline: task.deadline ?? null, sessionOf: task.id, sessionIndex: n, sessionCount: of });
     };
-    if (!share.target) { info.set(task.id, { ...share, size: 0, count: 0 }); continue; }
+    const fixedSize = fixedHere.length ? fixedHere[0].endMinutes - fixedHere[0].startMinutes : 0;
+    if (!share0.target) { info.set(task.id, { ...share0, size: 0, count: 0 }); continue; }
+    if (fixedHere.length && (task.oneSession || share.target < 15 || !share.days.length) && task.per !== "day") {
+      info.set(task.id, { ...share0, size: fixedSize, count: fixedHere.length });
+      continue;
+    }
 
     if (task.per === "day") {
       const ok = share.days.filter((d) => fits(d, task.amount));
       ok.forEach((d, i) => take(d, task.amount, i + 1, share.days.length));
-      info.set(task.id, { ...share, size: task.amount, count: share.days.length });
+      info.set(task.id, { ...share0, size: task.amount, count: share0.days.length });
       if (ok.length < share.days.length) unallocated.push({ taskId: task.id, name: task.name, size: task.amount, missing: share.days.length - ok.length });
       continue;
     }
@@ -286,12 +317,27 @@ export function allocateWeek({ gapsByDay, tasks, keepBuffer, planMondayISO = nul
       if (chosen.length === opt.count) break;
     }
     const { split, chosen } = best;
-    info.set(task.id, { ...share, ...split });
+    info.set(task.id, fixedHere.length ? { ...share0, size: split.size, count: split.count + fixedHere.length } : { ...share, ...split });
     // Taken in day order, so session numbers run Monday → Sunday ("Session 2 of 4").
     chosen.sort((a, b) => a - b).forEach((d, i) => take(d, split.size, i + 1, split.count));
     if (chosen.length < split.count) unallocated.push({ taskId: task.id, name: task.name, size: split.size, missing: split.count - chosen.length });
   }
+  // Number every task's sessions Monday → Sunday, fixed ones included ("Session 2 of 4").
+  const byTask = new Map();
+  for (let d = 0; d < 7; d += 1) for (const s of tasksByDay[d]) byTask.set(s.sessionOf, [...(byTask.get(s.sessionOf) ?? []), s]);
+  for (const [id, list] of byTask) list.forEach((s, i) => { s.sessionIndex = i + 1; s.sessionCount = Math.max(list.length, info.get(id)?.count ?? 0); });
   return { tasksByDay, unallocated, info };
+}
+
+/** Free pieces minus [start, end). */
+function cutOut(pieces, start, end) {
+  const out = [];
+  for (const p of pieces) {
+    if (end <= p.start || start >= p.end) { out.push(p); continue; }
+    if (start - p.start >= 5) out.push({ start: p.start, end: start });
+    if (p.end - end >= 5) out.push({ start: end, end: p.end });
+  }
+  return out;
 }
 
 /**

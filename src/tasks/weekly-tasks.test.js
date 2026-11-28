@@ -275,3 +275,65 @@ describe("auto split fits the gaps (builder's report, 10a)", () => {
     expect(alloc.unallocated.map((u) => u.taskId)).toEqual(["b"]);
   });
 });
+
+describe("fixed sessions (written to Google, or moved there by the owner)", () => {
+  const fixedPlan = (gapsByDay, tasks, fixed) => {
+    const alloc = allocateWeek({ gapsByDay, tasks, keepBuffer: false, planMondayISO: MON, fixed });
+    const w = computeWeekPreviews({ gapsByDay, tasks: [], tasksByDay: alloc.tasksByDay, generationStyle: "balanced", keepBuffer: false, planWeekMondayISO: MON, weekStartsOn: 1 });
+    return { alloc, w };
+  };
+
+  it("places a fixed session exactly where it is and cuts it out of room", () => {
+    const g = week(() => [gap(17 * 60, 21 * 60)]);
+    const t = T({ id: "s", amount: 180, session: 60, when: "evening" });
+    const { alloc, w } = fixedPlan(g, [t], [{ taskId: "s", dayIdx: 2, startMinutes: 19 * 60 + 15, endMinutes: 20 * 60 + 15 }]);
+    const sp = placed(w, "s");
+    expect(sp.find((s) => s.d === 2)).toMatchObject({ startMinutes: 1155, endMinutes: 1215, fixed: true });
+    // the fixed one counts: 3 sessions in all, one a day
+    expect(sp).toHaveLength(3);
+    expect(new Set(sp.map((s) => s.d)).size).toBe(3);
+    expect(alloc.info.get("s")).toMatchObject({ count: 3, size: 60 });
+    expect(sp.map((s) => s.sessionIndex)).toEqual([1, 2, 3]);
+    expect(sp.every((s) => s.sessionCount === 3)).toBe(true);
+  });
+
+  it("a fixed day-task session covers its day, even outside the task's window (the pinned Stretch, round B2)", () => {
+    const g = week(() => [gap(8 * 60, 9 * 60), gap(17 * 60, 22 * 60)]);
+    const stretch = T({ id: "st", name: "Stretch", amount: 20, per: "day", when: "morning" });
+    const { alloc, w } = fixedPlan(g, [stretch], [{ taskId: "st", dayIdx: 0, startMinutes: 20 * 60, endMinutes: 20 * 60 + 20 }]);
+    const sp = placed(w, "st");
+    expect(sp.filter((s) => s.d === 0)).toHaveLength(1);
+    expect(sp.find((s) => s.d === 0)).toMatchObject({ startMinutes: 1200, fixed: true });
+    expect(sp).toHaveLength(7);
+    expect(alloc.unallocated).toEqual([]);
+  });
+
+  it("other tasks fit around fixed sessions, never over them", () => {
+    const g = week(() => [gap(9 * 60, 11 * 60)]);
+    const a = T({ id: "a", amount: 60, oneSession: true });
+    const b = T({ id: "b", name: "Read", amount: 60, oneSession: true });
+    const { w } = fixedPlan(g, [a, b], [{ taskId: "a", dayIdx: 0, startMinutes: 9 * 60 + 30, endMinutes: 10 * 60 + 30 }]);
+    const pa = placed(w, "a");
+    const pb = placed(w, "b");
+    expect(pa).toEqual([expect.objectContaining({ d: 0, startMinutes: 570 })]);
+    expect(pb.every((s) => s.d !== 0 || s.endMinutes <= 570 || s.startMinutes >= 630)).toBe(true);
+  });
+
+  it("a week task whose fixed sessions already make its amount gets no more", () => {
+    const g = week(() => [gap(9 * 60, 17 * 60)]);
+    const t = T({ id: "s", amount: 120, session: 60 });
+    const fixed = [{ taskId: "s", dayIdx: 1, startMinutes: 600, endMinutes: 660 }, { taskId: "s", dayIdx: 4, startMinutes: 600, endMinutes: 660 }];
+    const { alloc, w } = fixedPlan(g, [t], fixed);
+    expect(placed(w, "s").map((s) => s.d)).toEqual([1, 4]);
+    expect(alloc.unallocated).toEqual([]);
+  });
+
+  it("ignores fixed sessions of tasks that no longer exist, and a second one on the same day", () => {
+    const g = week(() => [gap(9 * 60, 17 * 60)]);
+    const t = T({ id: "s", amount: 60, oneSession: true });
+    const fixed = [{ taskId: "gone", dayIdx: 0, startMinutes: 600, endMinutes: 660 }, { taskId: "s", dayIdx: 2, startMinutes: 600, endMinutes: 660 }, { taskId: "s", dayIdx: 2, startMinutes: 700, endMinutes: 760 }];
+    const { w } = fixedPlan(g, [t], fixed);
+    expect(placed(w, "s").map((s) => [s.d, s.startMinutes])).toEqual([[2, 600]]);
+    expect(placed(w, "gone")).toEqual([]);
+  });
+});
