@@ -146,6 +146,60 @@ export function weekShare(task, planMondayISO) {
   return { target, days, prorated };
 }
 
+/**
+ * Design's spreading rule (length.md, end): a full week is a ring, so the gap from Sunday to next Monday counts.
+ * Sessions sit ⌊7/n⌋ or ⌈7/n⌉ days apart. These are the base patterns (Mon = 0):
+ * 2 → Mon, Thu · 3 → Mon, Wed, Fri · 4 → Mon, Wed, Fri, Sun · 5 → Mon, Tue, Thu, Fri, Sat.
+ */
+export const RING_PATTERNS = Object.freeze({
+  1: [0], 2: [0, 3], 3: [0, 2, 4], 4: [0, 2, 4, 6], 5: [0, 1, 3, 4, 5], 6: [0, 1, 2, 3, 4, 5], 7: [0, 1, 2, 3, 4, 5, 6],
+});
+
+/**
+ * The days a week task's sessions go on.
+ * - Full week, 2+ sessions: try all 7 rotations of the ring pattern; keep the one where the most sessions have
+ *   room in their window; on a tie, the one starting nearest the week's start.
+ * - A shorter week (added mid-week, or cut by a deadline): spread linearly over the days left, no ring.
+ * - One session: the roomiest day.
+ * - A pattern day with no room: the nearest day with room that doesn't already have this task, preferring later days.
+ * @param {{ days: number[], count: number, fullWeek: boolean, fits: (d:number)=>boolean, spare: (d:number)=>number }} p
+ * @returns {number[]} chosen days (may be fewer than count)
+ */
+export function pickDays({ days, count, fullWeek, fits, spare }) {
+  if (!days.length || count < 1) return [];
+  if (count === 1) {
+    const ok = days.filter(fits);
+    if (!ok.length) return [];
+    return [ok.reduce((a, b) => (spare(b) > spare(a) ? b : a))];
+  }
+  let aims;
+  if (fullWeek && RING_PATTERNS[count]) {
+    let best = null;
+    for (let r = 0; r < 7; r += 1) {
+      const set = RING_PATTERNS[count].map((p) => (p + r) % 7);
+      const score = set.filter(fits).length;
+      if (!best || score > best.score) best = { set, score }; // ties keep the earlier rotation
+    }
+    aims = [...best.set].sort((a, b) => a - b);
+  } else {
+    aims = Array.from({ length: count }, (_, i) => days[Math.round((i * (days.length - 1)) / (count - 1))]);
+  }
+  const chosen = [];
+  // Days that fit their aim first, so a fallback never steals another session's aimed day.
+  for (const aim of aims) if (fits(aim) && days.includes(aim) && !chosen.includes(aim)) chosen.push(aim);
+  for (const aim of aims) {
+    if (chosen.includes(aim)) continue;
+    let pick = null;
+    for (const d of days) {
+      if (chosen.includes(d) || !fits(d)) continue;
+      const key = [Math.abs(d - aim), d < aim ? 1 : 0]; // nearest, then later
+      if (!pick || key[0] < pick.key[0] || (key[0] === pick.key[0] && key[1] < pick.key[1])) pick = { d, key };
+    }
+    if (pick) chosen.push(pick.d);
+  }
+  return chosen;
+}
+
 function windowMinutes(segments, window) {
   let total = 0;
   for (const s of segments) {
@@ -191,24 +245,7 @@ export function allocateWeek({ gapsByDay, tasks, keepBuffer, planMondayISO = nul
 
     const split = splitWeekly(task, share.target, share.days.length);
     info.set(task.id, { ...share, ...split });
-    // Spread out: aim for evenly spaced days (4 sessions over Mon–Sun → Mon, Wed, Fri, Sun), then take the
-    // nearest day with room to each aim, breaking ties by the most room in the task's window.
-    // A single session goes on the roomiest day. One session a day, so the task's own picks never compete.
-    const E = share.days;
-    const spare = (d) => windowMinutes(room[d], window) - used[d];
-    const aims = split.count === 1
-      ? [null]
-      : Array.from({ length: split.count }, (_, i) => E[Math.round((i * (E.length - 1)) / (split.count - 1))]);
-    const chosen = [];
-    for (const aim of aims) {
-      let best = null;
-      for (const d of E) {
-        if (chosen.includes(d) || !fits(d, split.size)) continue;
-        const key = [aim == null ? 0 : Math.abs(d - aim), -spare(d)];
-        if (!best || key[0] < best.key[0] || (key[0] === best.key[0] && key[1] < best.key[1])) best = { d, key };
-      }
-      if (best) chosen.push(best.d);
-    }
+    const chosen = pickDays({ days: share.days, count: split.count, fullWeek: share.days.length === 7, fits: (d) => fits(d, split.size), spare: (d) => windowMinutes(room[d], window) - used[d] });
     // Taken in day order, so session numbers run Monday → Sunday ("Session 2 of 4").
     chosen.sort((a, b) => a - b).forEach((d, i) => take(d, split.size, i + 1, split.count));
     if (chosen.length < split.count) unallocated.push({ taskId: task.id, name: task.name, size: split.size, missing: split.count - chosen.length });

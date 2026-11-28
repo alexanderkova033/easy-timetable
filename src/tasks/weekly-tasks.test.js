@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   normalizeWeeklyTask, migrateOldTask, migrateTaskList, splitWeekly, splitChoices, describeSplit, describeAmount,
-  weekShare, allocateWeek, weekProgress, isWeeklyTask,
+  weekShare, allocateWeek, weekProgress, isWeeklyTask, pickDays,
 } from "./weekly-tasks.js";
 import { computeWeekPreviews } from "../week-plan/week-plan.js";
 import { computeWeekFitDiagnostics } from "../week-plan/fit-diagnostics.js";
@@ -189,5 +189,45 @@ describe("the meter", () => {
     expect(p).toMatchObject({ done: 120, planned: 0, short: 60, text: "2h of 3h · 1h doesn't fit" });
     const all = plan(free, [t]);
     expect(weekProgress({ tasks: [t], previewsByDay: all.w.previewsByDay, allocation: all.alloc, planMondayISO: MON, now: later }).get("s").text).toBe("3h of 3h ✓");
+  });
+});
+
+describe("spreading around the week (Design's ring rule)", () => {
+  const all = [0, 1, 2, 3, 4, 5, 6];
+  const pick = (count, { fits = () => true, days = all, fullWeek = days.length === 7 } = {}) =>
+    pickDays({ days, count, fullWeek, fits, spare: () => 0 }).sort((a, b) => a - b);
+
+  it("uses the ring patterns on a full, open week", () => {
+    expect(pick(2)).toEqual([0, 3]); // Mon, Thu
+    expect(pick(3)).toEqual([0, 2, 4]); // Mon, Wed, Fri
+    expect(pick(4)).toEqual([0, 2, 4, 6]); // Mon, Wed, Fri, Sun
+    expect(pick(5)).toEqual([0, 1, 3, 4, 5]); // Mon, Tue, Thu, Fri, Sat
+  });
+
+  it("rotates to the pattern where the most sessions fit, earliest on a tie", () => {
+    // No room on Monday or Thursday: Mon/Thu can't work; rotation 1 (Tue/Fri) fits both.
+    expect(pick(2, { fits: (d) => d !== 0 && d !== 3 })).toEqual([1, 4]);
+  });
+
+  it("prefers a rotation where every session fits", () => {
+    // Wednesday is full: Mon/Wed/Fri loses one, Tue/Thu/Sat (rotation 1) fits all three.
+    expect(pick(3, { fits: (d) => d !== 2 })).toEqual([1, 3, 5]);
+  });
+
+  it("a pattern day with no room moves to the nearest free day, preferring later", () => {
+    // Only Thu, Fri and Sun have room. No rotation fits all 3; the earliest best one is Wed/Fri/Sun (2 of 3).
+    // Wednesday has no room: Tuesday and Thursday are both 1 away, Tuesday is full, so Thursday.
+    expect(pick(3, { fits: (d) => [3, 4, 6].includes(d) })).toEqual([3, 4, 6]);
+    // A tie goes later: Mon–Fri left, 3 sessions aim at Mon, Wed, Fri; Wed is full, Tue and Thu are both 1 away → Thu.
+    expect(pick(3, { fits: (d) => d !== 2, days: [0, 1, 2, 3, 4], fullWeek: false })).toEqual([0, 3, 4]);
+  });
+
+  it("a shorter week spreads linearly over the days left, no ring", () => {
+    expect(pick(2, { days: [3, 4, 5, 6], fullWeek: false })).toEqual([3, 6]);
+    expect(pick(3, { days: [3, 4, 5, 6], fullWeek: false })).toEqual([3, 5, 6]);
+  });
+
+  it("returns fewer days when not enough have room", () => {
+    expect(pick(3, { fits: (d) => d === 2 })).toEqual([2]);
   });
 });
