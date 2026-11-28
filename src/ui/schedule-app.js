@@ -33,7 +33,7 @@ import { summarizeWeekSurprises, recentThemes, tagChoices } from "../surprise/su
 import { computeWeekPreviews, orderedWeekdayIndices } from "../week-plan/week-plan.js";
 import { buildICSWeekCalendar, formatWeekPlanPlainText } from "../export/week-export.js";
 import { computeWeekFitDiagnostics } from "../week-plan/fit-diagnostics.js";
-import { allocateWeek } from "../tasks/weekly-tasks.js";
+import { allocateWeek, describeAmount } from "../tasks/weekly-tasks.js";
 import {
   loadAppState,
   persistAppState,
@@ -48,6 +48,7 @@ import {
 } from "../app-state.js";
 import { escapeHtml } from "../platform/dom-escape.js";
 import { createTaskUi } from "./task-ui.js";
+import { createGoogleUi } from "./google-ui.js";
 import { reorderArrowsHtml, reorderRowAttrs, bindReorderDrag } from "./reorder.js";
 
 const escapeAttr = s =>
@@ -84,6 +85,7 @@ const CALENDAR_COMPACT_HOUR_PX = 34;
 const PLAN_NEW = "__new";
 const PLAN_RENAME = "__rename";
 const PLAN_DELETE = "__delete";
+const PLAN_SOURCE = "__source";
 let calendarZoom = 1;
 const CAL_ZOOM_MIN = 0.7;
 const CAL_ZOOM_MAX = 1.35;
@@ -148,7 +150,14 @@ export function bootstrapTimetableApp() {
    * then the preview places those sessions in the gaps. Every view of the week goes through here
    * (the preview, the week check, the status, exports, surprises, "next up").
    */
-  const planWeek = (p = profile(), planMonday = normalizePlanWeekMondayISO(app.planWeekMonday) ?? mondayISOFOrCurrentWeek()) => {
+  let googleUi = null;
+  /** The plan as the planner sees it: drawn gaps, or free time read from Google (and its pins). */
+  const planView = (p = profile(), monday = normalizePlanWeekMondayISO(app.planWeekMonday) ?? mondayISOFOrCurrentWeek()) =>
+    googleUi ? googleUi.planProfile(p, monday) : p;
+  const planGapsOf = (p = profile()) => planView(p).gapsByDay;
+
+  const planWeek = (p0 = profile(), planMonday = normalizePlanWeekMondayISO(app.planWeekMonday) ?? mondayISOFOrCurrentWeek()) => {
+    const p = planView(p0, planMonday);
     const allocation = allocateWeek({ gapsByDay: p.gapsByDay, tasks: p.tasks, keepBuffer: p.keepBuffer, planMondayISO: planMonday });
     const week = computeWeekPreviews({
       gapsByDay: p.gapsByDay,
@@ -163,7 +172,7 @@ export function bootstrapTimetableApp() {
   };
 
   const weekDiagnostics = () => {
-    const p = profile();
+    const p = planView();
     const { allocation } = planWeek(p);
     return {
       ...computeWeekFitDiagnostics({
@@ -334,20 +343,39 @@ export function bootstrapTimetableApp() {
     }
   };
 
-  const showToast = (text, { undo = false } = {}) => {
+  /**
+   * @param {string} text
+   * @param {{ undo?: boolean, action?: { label: string, run: () => void }, link?: { label: string, href: string },
+   *   sticky?: boolean, danger?: boolean }} [opts]  undo: the app's Undo; action: any other button; sticky: stays until closed
+   */
+  const showToast = (text, { undo = false, action = null, link = null, sticky = false, danger = false } = {}) => {
     if (!els.appToast || !els.appToastText) return;
     els.appToastText.textContent = text;
     els.appToast.hidden = false;
+    els.appToast.classList.toggle("is-danger", danger);
+    els.appToast.querySelector(".toast-link")?.remove();
+    if (link) {
+      const a = document.createElement("a");
+      a.className = "toast-link";
+      a.href = link.href;
+      a.target = "_blank";
+      a.rel = "noopener";
+      a.textContent = link.label;
+      els.appToastText.after(a);
+    }
     if (els.appToastAction) {
-      els.appToastAction.hidden = !undo;
-      if (undo)
+      const act = undo ? { label: "Undo", run: performUndo } : action;
+      els.appToastAction.hidden = !act;
+      if (act) {
+        els.appToastAction.textContent = act.label;
         els.appToastAction.onclick = () => {
-          performUndo();
           hideToast();
+          act.run();
         };
+      }
     }
     clearTimeout(toastHideTimer);
-    toastHideTimer = setTimeout(hideToast, 6500);
+    toastHideTimer = setTimeout(hideToast, sticky ? 30000 : 6500);
   };
 
   const flushLinkedBackup = async () => {
@@ -369,14 +397,14 @@ export function bootstrapTimetableApp() {
   const renderContinueRow = () => {
     const p = profile();
     const step = p.activeStep || 1;
-    const hasGaps = p.gapsByDay.some(d => d.length);
+    const hasGaps = planGapsOf(p).some(d => d.length);
     if (els.continueStep12) els.continueStep12.hidden = !(step === 1 && hasGaps);
     if (els.continueStep23) els.continueStep23.hidden = !(step === 2 && p.tasks.length > 0);
   };
 
   const getPlanHealthKey = () => {
     const p = profile();
-    const hasGaps = p.gapsByDay.some(d => d.length);
+    const hasGaps = planGapsOf(p).some(d => d.length);
     const taskCount = p.tasks.length;
     const info = weekDiagnostics();
     if (!hasGaps && !taskCount) return "waiting";
@@ -847,7 +875,7 @@ export function bootstrapTimetableApp() {
   // cards already say it (Design review item 8, 6c fix A).
   const renderFitBanner = () => {
     const p = profile();
-    const gapCount = p.gapsByDay.some(d => d.length) ? 1 : 0;
+    const gapCount = planGapsOf(p).some(d => d.length) ? 1 : 0;
     const taskCount = p.tasks.length;
     const info = weekDiagnostics();
     let issues = buildFitIssues(info, { gapCount, taskCount });
@@ -902,7 +930,7 @@ export function bootstrapTimetableApp() {
   const renderStats = () => {
     if (!els.statFree || !els.statTasks || !els.statStatus) return;
     const p = profile();
-    const freeAll = p.gapsByDay.reduce((s, g) => s + totalGapMinutes(g), 0);
+    const freeAll = planGapsOf(p).reduce((s, g) => s + totalGapMinutes(g), 0);
     els.statFree.textContent = formatDuration(freeAll);
     els.statTasks.textContent = String(p.tasks.length);
     const key = getPlanHealthKey();
@@ -917,10 +945,10 @@ export function bootstrapTimetableApp() {
     els.statStatus.textContent = statusLabel[key];
   };
 
-  const getCalendarRangeWeek = (order, previewsByDay) => {
+  const getCalendarRangeWeek = (order, previewsByDay, gapsByDay = profile().gapsByDay) => {
     const values = [];
     order.forEach(dayIdx => {
-      const gaps = profile().gapsByDay[dayIdx];
+      const gaps = gapsByDay[dayIdx];
       gaps.forEach(g => values.push(g.startMinutes, g.endMinutes));
       const plan = previewsByDay.get(dayIdx);
       if (plan) plan.scheduled.forEach(t => values.push(t.startMinutes, t.endMinutes));
@@ -956,7 +984,7 @@ export function bootstrapTimetableApp() {
     els.previewDayStrip.innerHTML = order
       .map(dayIdx => {
         const on = dayIdx === picked;
-        const has = profile().gapsByDay[dayIdx].length > 0;
+        const has = planGapsOf()[dayIdx].length > 0;
         const sur = surpriseDays.has(dayIdx);
         return `<button type="button" role="tab" class="chip${on ? " active" : ""}${sur ? " has-sur" : has ? " has-gaps" : ""}" aria-selected="${on}" data-preview-day="${dayIdx}"${sur ? ` aria-label="${DAY_SHORT[dayIdx]}, has a surprise"` : ""}>${DAY_SHORT[dayIdx]}</button>`;
       })
@@ -1077,16 +1105,26 @@ export function bootstrapTimetableApp() {
     if (previewDay == null) previewDay = defaultPreviewDay(planMonday);
     renderPreviewDayStrip(order, previewDay);
 
-    if (!p.gapsByDay.some(d => d.length)) {
-      els.calendarGrid.innerHTML =
-        '<div class="empty"><p>Add free time on at least one day to see the week.</p></div>';
+    const pv = planView(p, planMonday);
+    if (!pv.gapsByDay.some(d => d.length)) {
+      els.calendarGrid.innerHTML = googleUi?.isGoogle(p)
+        ? '<div class="empty"><p>No free time from your calendar this week. Check the hours in step 1.</p></div>'
+        : '<div class="empty"><p>Add free time on at least one day to see the week.</p></div>';
+      googleUi?.renderNotes(null);
       els.calendarGrid.style.minHeight = "";
       els.previewSummary.innerHTML = "";
       els.unscheduledList.innerHTML = "";
       return;
     }
 
-    const { startHour, endHour } = getCalendarRangeWeek(order, previewsByDay);
+    // A Google week shows the hours it plans between; a drawn week, the hours its gaps and tasks use.
+    const gw = googleUi?.isGoogle(p) ? p.calendar.settings : null;
+    const { startHour, endHour } = gw
+      ? {
+          startHour: Math.floor(Math.min(gw.window.start, gw.weekendOwnWindow ? gw.weekendWindow.start : gw.window.start) / 60),
+          endHour: Math.ceil(Math.max(gw.window.end, gw.weekendOwnWindow ? gw.weekendWindow.end : gw.window.end) / 60),
+        }
+      : getCalendarRangeWeek(order, previewsByDay, pv.gapsByDay);
     const hh = getHourHeight();
     const totalHeight = (endHour - startHour) * hh;
     const todayISO = toISODateOnlyLocal(new Date());
@@ -1095,6 +1133,8 @@ export function bootstrapTimetableApp() {
     const surprises = weekSurprisesFor(p, order, previewsByDay, planMonday);
     const surpriseDays = new Set(order.filter(d => surprises.get(d)?.block));
     renderPreviewDayStrip(order, previewDay, surpriseDays);
+    // Google: busy time, pinned and deleted events, renames and clashes (calendar.md §6)
+    const gx = googleUi?.previewExtras(p, planMonday, order, previewsByDay, surprises) ?? null;
 
     const labels = [];
     const hourLines = [];
@@ -1113,9 +1153,28 @@ export function bootstrapTimetableApp() {
 
     const columns = order
       .map(dayIdx => {
-        const gaps = p.gapsByDay[dayIdx];
-        const scheduled = previewsByDay.get(dayIdx)?.scheduled ?? [];
+        const gaps = pv.gapsByDay[dayIdx];
+        const scheduled = (previewsByDay.get(dayIdx)?.scheduled ?? []).filter(t => !gx?.hidden.has(gx.idFor(t)));
         const dayISO = planMonday != null ? planDayISOForWeekdayIndex(planMonday, dayIdx) : null;
+        const busyBlocks = (gx?.busyByDay.get(dayIdx) ?? [])
+          .map(b => ({ start: Math.max(b.start, startHour * 60), end: Math.min(b.end, endHour * 60) }))
+          .filter(b => b.end > b.start)
+          .map(b => {
+            const height = ((b.end - b.start) / 60) * hh;
+            return `<div class="blk busy" style="top:${topForMinutes(b.start, startHour)}px;height:${height}px" title="Busy ${toTime(b.start)}–${toTime(b.end)}">${height >= 16 ? "<span>Busy</span>" : ""}</div>`;
+          })
+          .join("");
+        const pinBlocks = (gx?.pinsByDay.get(dayIdx) ?? [])
+          .map(pin => {
+            const top = topForMinutes(pin.startMinutes, startHour) + 1;
+            const height = Math.max(4, ((pin.endMinutes - pin.startMinutes) / 60) * hh - 2);
+            const time = `${toTime(pin.startMinutes)}–${toTime(pin.endMinutes)}`;
+            const name = pin.summary ?? "";
+            const tip = escapeAttr(`${name} · ${time} · moved by you in Google`);
+            const i = addBlock({ kind: pin.kind === "surprise" ? "surprise" : "task", dayIdx, dayISO, name: name.replace(/^✦ /, ""), start: toTime(pin.startMinutes), end: toTime(pin.endMinutes), startMinutes: pin.startMinutes, endMinutes: pin.endMinutes, note: "📌 Moved by you in Google. Re-planning leaves it here." });
+            return `<div class="blk ${pin.kind === "surprise" ? "sur" : "task"} pinned${blockSizeClass(height)}" data-block="${i}" tabindex="0" role="button" aria-label="${tip}" style="top:${top}px;height:${height}px" title="${tip}">${weekBlockLabel(height, `📌 ${name}`, "Moved by you")}</div>`;
+          })
+          .join("");
         const gapBlocks = gaps
           .map(gap => {
             const top = topForMinutes(gap.startMinutes, startHour);
@@ -1139,13 +1198,19 @@ export function bootstrapTimetableApp() {
             const dl = normalizeTaskDeadline(task.deadline);
             const due = dl ? `Due ${formatShortPlanDay(dl)}` : "";
             const tip = escapeAttr(`${task.taskName} · ${task.start}–${task.end} (${dur})${due ? ` · ${due}` : ""}`);
-            const label = weekBlockLabel(height, task.taskName, `${task.start}–${task.end}`);
-            const i = addBlock({ kind: "task", dayIdx, dayISO, name: task.taskName, start: task.start, end: task.end, startMinutes: task.startMinutes, endMinutes: task.endMinutes, note: due });
-            return `<div class="blk task${blockSizeClass(height)}" data-block="${i}" tabindex="0" role="button" aria-label="${tip}" style="top:${top}px;height:${height}px" title="${tip}">${label}</div>`;
+            const eid = gx?.idFor(task);
+            const shownName = (eid && gx.renamed.get(eid)) || task.taskName;
+            const renamedNote = eid && gx.renamed.has(eid) ? "renamed in Google" : "";
+            const clash = !!(eid && gx.clashIds.has(eid));
+            const label = weekBlockLabel(height, shownName, `${task.start}–${task.end}`) + (clash ? '<span class="clash-tag">Clash</span>' : "");
+            const note = [due, renamedNote, clash ? "Clashes with your calendar" : ""].filter(Boolean).join(" · ");
+            const i = addBlock({ kind: "task", dayIdx, dayISO, name: shownName, start: task.start, end: task.end, startMinutes: task.startMinutes, endMinutes: task.endMinutes, note });
+            return `<div class="blk task${clash ? " clash" : ""}${blockSizeClass(height)}" data-block="${i}" tabindex="0" role="button" aria-label="${tip}${clash ? " · Clash" : ""}" style="top:${top}px;height:${height}px" title="${tip}${renamedNote ? ` · ${renamedNote}` : ""}">${label}</div>`;
           })
           .join("");
 
-        const sur = surprises.get(dayIdx)?.block;
+        const sur0 = surprises.get(dayIdx)?.block;
+        const sur = sur0 && !gx?.hidden.has(gx.idFor(sur0)) ? sur0 : null;
         let surpriseBlock = "";
         if (sur) {
           const { top, height } = surpriseDrawBox(sur, gaps, scheduled, startHour, hh);
@@ -1157,7 +1222,7 @@ export function bootstrapTimetableApp() {
         const empty = gaps.length ? "" : '<div class="empty-day">No free time</div>';
         return `
           <div class="week-col${dayIdx === previewDay ? " is-picked" : ""}" data-day="${dayIdx}" aria-label="${DAY_LONG[dayIdx]}">
-            <div class="week-col-track" style="height:${totalHeight}px">${gapBlocks}${taskBlocks}${surpriseBlock}${empty}</div>
+            <div class="week-col-track" style="height:${totalHeight}px">${busyBlocks}${gapBlocks}${taskBlocks}${pinBlocks}${surpriseBlock}${empty}</div>
           </div>`;
       })
       .join("");
@@ -1213,6 +1278,8 @@ export function bootstrapTimetableApp() {
       }),
     });
     const surpriseLine = surpriseSummaryHtml(summary);
+
+    googleUi?.renderNotes(gx);
 
     const firstPlan = order.map(d => previewsByDay.get(d)).find(Boolean);
     if (!firstPlan || !p.tasks.length) {
@@ -1302,7 +1369,7 @@ export function bootstrapTimetableApp() {
     const btn = els.notifyNextBtn;
     if (!card || !textEl) return;
     const p = profile();
-    if (!p.gapsByDay.some(d => d.length) || !p.tasks.length) {
+    if (!planGapsOf(p).some(d => d.length) || !p.tasks.length) {
       card.hidden = true;
       if (btn) {
         delete btn.dataset.notifyAt;
@@ -1909,6 +1976,7 @@ export function bootstrapTimetableApp() {
   const taskUi = createTaskUi({
     els,
     profile,
+    planGaps: () => planGapsOf(),
     planWeek: p => planWeek(p),
     refresh: () => refreshEverything(),
     pushUndo,
@@ -1919,6 +1987,27 @@ export function bootstrapTimetableApp() {
     escapeHtml,
     escapeAttr,
     scrollBehavior,
+  });
+
+  googleUi = createGoogleUi({
+    els,
+    profile,
+    refresh: () => refreshEverything(),
+    saveApp,
+    showToast,
+    setActiveStep,
+    escapeHtml,
+    escapeAttr,
+    scrollBehavior,
+    planMonday: () => normalizePlanWeekMondayISO(app.planWeekMonday) ?? mondayISOFOrCurrentWeek(),
+    orderedDayIndices,
+    todayISO: () => toISODateOnlyLocal(new Date()),
+    previewWeek: () => planWeek(),
+    surprisesFor: (p, order, previewsByDay, monday) => weekSurprisesFor(p, order, previewsByDay, monday),
+    describeAmountFor: taskId => {
+      const t = profile().tasks.find(x => String(x.id) === String(taskId));
+      return t ? describeAmount(t) : "";
+    },
   });
 
   // "Tasks now use a weekly amount. Check yours →", once, after old tasks were migrated (length.md).
@@ -1944,6 +2033,7 @@ export function bootstrapTimetableApp() {
     taskUi.renderComposer();
     taskUi.renderTasks();
     renderTaskModelNote();
+    googleUi.render();
     renderPriorityList();
     renderIdeasTab();
     renderSurpriseCard();
@@ -2003,7 +2093,7 @@ export function bootstrapTimetableApp() {
         )
         .join("");
       const canDelete = app.profiles.length > 1;
-      els.profileSelect.innerHTML = `${plans}<option disabled>──────────</option><option value="${PLAN_NEW}">New plan…</option><option value="${PLAN_RENAME}">Rename…</option><option value="${PLAN_DELETE}"${canDelete ? "" : " disabled"}>Delete this plan…</option>`;
+      els.profileSelect.innerHTML = `${plans}<option disabled>──────────</option><option value="${PLAN_NEW}">New plan…</option><option value="${PLAN_RENAME}">Rename…</option><option value="${PLAN_DELETE}"${canDelete ? "" : " disabled"}>Delete this plan…</option><option value="${PLAN_SOURCE}"${googleUi?.isGoogle() || googleUi?.available() ? "" : " disabled"}>${googleUi?.isGoogle() ? "Switch to drawing by hand…" : "Switch to Google Calendar…"}</option>`;
       els.profileSelect.value = app.activeProfileId;
     }
     renderBackgroundSwatches();
@@ -2052,7 +2142,7 @@ export function bootstrapTimetableApp() {
   /** The week's surprises (draws and saves any new picks). Map dayIdx → { block, reason }. */
   const weekSurprisesFor = (p, order, previewsByDay, planMonday) => {
     const r = computeWeekSurprises({
-      profile: p,
+      profile: planView(p, planMonday),
       orderedDayIndices: order,
       previewsByDay,
       planMondayISO: planMonday,
@@ -2067,8 +2157,8 @@ export function bootstrapTimetableApp() {
 
   const exportWeekICSFile = () => {
     const p = profile();
-    if (!p.gapsByDay.some(d => d.length)) {
-      window.alert("Add gaps on at least one day before exporting.");
+    if (!planGapsOf(p).some(d => d.length)) {
+      window.alert("Add free time on at least one day before exporting.");
       return;
     }
     const planMonday = currentPlanMondayOrDefault();
@@ -2349,6 +2439,7 @@ export function bootstrapTimetableApp() {
 
     if (els.dayTimelineTrack) bindDayTimelineTrack(els.dayTimelineTrack);
     taskUi.bind();
+    googleUi.bind();
     els.taskModelNote?.addEventListener("click", event => {
       if (event.target.closest("[data-note-dismiss]")) {
         dismissTaskModelNote();
@@ -2410,6 +2501,13 @@ export function bootstrapTimetableApp() {
           if (name !== null && name.trim()) {
             prof.name = name.trim().slice(0, 80);
             refreshEverything();
+          } else renderToolbar();
+          return;
+        }
+        if (value === PLAN_SOURCE) {
+          const toGoogle = !googleUi.isGoogle();
+          if (toGoogle || window.confirm("Draw this plan's free time by hand instead of reading it from Google? Your drawn free time comes back as it was.")) {
+            googleUi.useSource(toGoogle ? "google" : "manual");
           } else renderToolbar();
           return;
         }
@@ -2657,6 +2755,7 @@ export function bootstrapTimetableApp() {
       app.planWeekMonday = n;
       previewDay = null; // the phone view reopens on today, or Monday
       refreshEverything();
+      googleUi.onWeekChange();
     };
     const currentPlanMonday = () => normalizePlanWeekMondayISO(app.planWeekMonday) ?? mondayISOFOrCurrentWeek();
     els.prevWeekBtn?.addEventListener("click", () => setPlanWeek(addCalendarDaysToISO(currentPlanMonday(), -7)));
@@ -2808,6 +2907,7 @@ export function bootstrapTimetableApp() {
     refreshEverything();
     scrollTimelineToDefaultHour();
     setupOnboarding();
+    void googleUi.init();
     if (navigator.storage?.persist) void navigator.storage.persist().catch(() => {});
   };
 

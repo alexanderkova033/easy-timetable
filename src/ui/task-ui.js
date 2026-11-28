@@ -66,7 +66,7 @@ export function createTaskUi(ctx) {
   /** Days with free time inside the task's "when" window (for "needs N days" and the auto estimate). */
   const daysInWindow = when => {
     const w = WHEN[when] ?? null;
-    const n = profile().gapsByDay.filter(gaps =>
+    const n = (ctx.planGaps ? ctx.planGaps() : profile().gapsByDay).filter(gaps =>
       gaps.some(g => (w ? Math.min(g.endMinutes, w.end) - Math.max(g.startMinutes, w.start) > 0 : true)),
     ).length;
     return n;
