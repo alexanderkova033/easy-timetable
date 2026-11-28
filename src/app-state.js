@@ -1,6 +1,6 @@
 import { LEGACY_STORAGE_KEY, STORAGE_KEY } from "./shared/constants.js";
 import { normalizePlanWeekMondayISO, mondayISOFOrCurrentWeek } from "./week-plan/plan-week.js";
-import { normalizeTaskDeadline, normalizeRepeatWeekdays } from "./tasks/task-deadlines.js";
+import { migrateTaskList } from "./tasks/weekly-tasks.js";
 import { normalizePool } from "./surprise/activity-pool.js";
 import { normalizeThemes } from "./surprise/themes.js";
 import { normalizeSurpriseRecord } from "./surprise/surprise.js";
@@ -113,6 +113,7 @@ function defaultProfile() {
     surpriseOn: false,
     surprisesByDay: {},
     themes: { days: {}, weeks: {} },
+    taskModelNote: false,
   };
 }
 
@@ -150,6 +151,7 @@ export function migrateToAppState(raw) {
 }
 
 function sanitizeProfile(p) {
+  const migrated = migrateTaskList(p?.tasks);
   const gapsByDay = emptyGapsByDay();
   if (Array.isArray(p?.gapsByDay) && p.gapsByDay.length === 7) {
     p.gapsByDay.forEach((day, i) => {
@@ -163,18 +165,10 @@ function sanitizeProfile(p) {
     id: p?.id ?? createProfileId(),
     name: typeof p?.name === "string" && p.name.trim() ? p.name.trim() : "Untitled",
     gapsByDay,
-    tasks: Array.isArray(p?.tasks)
-      ? p.tasks.map(t => {
-          const d = normalizeTaskDeadline(t?.deadline);
-          const next = { ...t };
-          if (d) next.deadline = d;
-          else delete next.deadline;
-          const rw = normalizeRepeatWeekdays(t?.repeatWeekdays);
-          if (rw?.length) next.repeatWeekdays = rw;
-          else delete next.repeatWeekdays;
-          return next;
-        })
-      : [],
+    // Weekly-amount tasks (design/length.md). Old min/max tasks are migrated here, and the profile
+    // remembers to show "Tasks now use a weekly amount. Check yours →" until it's dismissed.
+    tasks: migrated.tasks,
+    taskModelNote: p?.taskModelNote === true || migrated.changed,
     activeStep: Number(p?.activeStep) || 1,
     generationStyle: p?.generationStyle || "balanced",
     keepBuffer: p?.keepBuffer !== false,
@@ -252,6 +246,7 @@ export function addProfile(app, name) {
     name: name || `Schedule ${app.profiles.length + 1}`,
     gapsByDay: base.gapsByDay.map((day) => day.map((g) => ({ ...g, id: g.id }))),
     tasks: base.tasks.map((t) => ({ ...t, id: t.id })),
+    taskModelNote: false,
     activityPool: base.activityPool.map((a) => ({ ...a, tags: [...a.tags] })),
     surprisesByDay: {}, // a new timetable draws its own surprises
   });

@@ -165,3 +165,46 @@ describe("loadAppState", () => {
     expect("accentMotion" in s).toBe(false);
   });
 });
+
+describe("weekly-amount tasks on load", () => {
+  const oldTasks = [
+    { id: 1, name: "Read", min: 30, max: 60, average: 45 },
+    { id: 2, name: "Gym", min: 45, max: 45, average: 45, repeatWeekdays: [0, 2, 4], deadline: "2026-12-20" },
+  ];
+  const withTasks = (tasks, extra = {}) =>
+    v3Save({ profiles: [{ id: "p1", name: "Autumn term", gapsByDay: [[], [], [], [], [], [], []], tasks, ...extra }] });
+
+  it("migrates old min/max tasks and flags the one-time note", () => {
+    const s = migrateToAppState(withTasks(oldTasks));
+    const [read, gym] = s.profiles[0].tasks;
+    expect(read).toMatchObject({ id: 1, name: "Read", per: "day", amount: 30 });
+    expect(gym).toMatchObject({ id: 2, name: "Gym", per: "week", amount: 135, session: 45, deadline: "2026-12-20" });
+    expect("min" in read).toBe(false);
+    expect(s.profiles[0].taskModelNote).toBe(true);
+  });
+
+  it("keeps the note across reloads until it's dismissed, then never shows it again", () => {
+    const once = migrateToAppState(withTasks(oldTasks));
+    const again = migrateToAppState(JSON.parse(JSON.stringify(once)));
+    expect(again.profiles[0].taskModelNote).toBe(true);
+    again.profiles[0].taskModelNote = false;
+    const later = migrateToAppState(JSON.parse(JSON.stringify(again)));
+    expect(later.profiles[0].taskModelNote).toBe(false);
+    expect(later.profiles[0].tasks).toEqual(again.profiles[0].tasks);
+  });
+
+  it("shows no note for weekly tasks or an empty list", () => {
+    const weekly = [{ id: 3, name: "Spanish", amount: 180, per: "week", oneSession: false, session: null, when: "evening" }];
+    expect(migrateToAppState(withTasks(weekly)).profiles[0].taskModelNote).toBe(false);
+    expect(migrateToAppState(withTasks([])).profiles[0].taskModelNote).toBe(false);
+  });
+
+  it("a new plan copies the tasks but not the note", async () => {
+    const { addProfile, getActiveProfile } = await import("./app-state.js");
+    const s = migrateToAppState(withTasks(oldTasks));
+    addProfile(s, "Copy");
+    const copy = getActiveProfile(s);
+    expect(copy.tasks).toHaveLength(2);
+    expect(copy.taskModelNote).toBe(false);
+  });
+});
