@@ -208,3 +208,50 @@ describe("weekly-amount tasks on load", () => {
     expect(copy.taskModelNote).toBe(false);
   });
 });
+
+describe("the Google Calendar link per timetable", () => {
+  const save = calendar => v3Save({ profiles: [{ id: "p1", name: "Autumn term", gapsByDay: [[], [], [], [], [], [], []], tasks: [], ...(calendar === undefined ? {} : { calendar }) }] });
+
+  it("gives an old save a manual link with Design's default settings", () => {
+    const c = migrateToAppState(save(undefined)).profiles[0].calendar;
+    expect(c).toMatchObject({ source: "manual", busyCalendarIds: [], appCalendarId: null, writtenIds: [], lastRead: null, frozen: null, manualChosen: false });
+    expect(c.settings).toMatchObject({ window: { start: 480, end: 1320 }, minGap: 30, room: 10, weekendOwnWindow: false });
+  });
+
+  it("counts a plan with drawn gaps as drawn by hand", () => {
+    const s = v3Save({ profiles: [{ id: "p1", name: "A", gapsByDay: [[{ id: 1, startMinutes: 540, endMinutes: 600, start: "09:00", end: "10:00", duration: 60 }], [], [], [], [], [], []], tasks: [] }] });
+    expect(migrateToAppState(s).profiles[0].calendar.manualChosen).toBe(true);
+  });
+
+  it("keeps a Google link and cleans it", () => {
+    const c = migrateToAppState(save({
+      source: "google",
+      busyCalendarIds: ["a@x", "a@x", 7, "work"],
+      appCalendarId: "et1",
+      settings: { minGap: 45, room: 0, window: { start: 420, end: 1260 }, weekendOwnWindow: true },
+      writtenIds: ["e1", "e2"],
+      account: "a@x",
+      lastRead: { mondayISO: "2026-12-07", at: "2026-12-07T14:05:00.000Z", busy: [{ startMs: 1, endMs: 2 }, { startMs: 5, endMs: 3 }] },
+      frozen: { mondayISO: "2026-12-07", gapsByDay: [[], [], [], [], [], [], []] },
+      token: "must-not-survive",
+    })).profiles[0].calendar;
+    expect(c).toMatchObject({ source: "google", busyCalendarIds: ["a@x", "work"], appCalendarId: "et1", writtenIds: ["e1", "e2"], account: "a@x" });
+    expect(c.settings).toMatchObject({ minGap: 45, room: 0, window: { start: 420, end: 1260 }, weekendOwnWindow: true });
+    expect(c.lastRead.busy).toEqual([{ startMs: 1, endMs: 2 }]);
+    expect(c.frozen.mondayISO).toBe("2026-12-07");
+    expect("token" in c).toBe(false);
+  });
+
+  it("falls back to Design's defaults for settings out of range", () => {
+    const c = migrateToAppState(save({ source: "google", settings: { minGap: 20, room: 5, window: { start: 900, end: 910 } } })).profiles[0].calendar;
+    expect(c.settings).toMatchObject({ minGap: 30, room: 10, window: { start: 480, end: 1320 } });
+  });
+
+  it("a new plan shares the link but not what was written or read", async () => {
+    const { addProfile, getActiveProfile } = await import("./app-state.js");
+    const s = migrateToAppState(save({ source: "google", appCalendarId: "et1", busyCalendarIds: ["a@x"], writtenIds: ["e1"], lastRead: { mondayISO: "2026-12-07", busy: [] } }));
+    addProfile(s, "Exam week");
+    const c = getActiveProfile(s).calendar;
+    expect(c).toMatchObject({ source: "google", appCalendarId: "et1", busyCalendarIds: ["a@x"], writtenIds: [], lastRead: null, frozen: null });
+  });
+});

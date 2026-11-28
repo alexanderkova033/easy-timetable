@@ -4,6 +4,52 @@ import { migrateTaskList } from "./tasks/weekly-tasks.js";
 import { normalizePool } from "./surprise/activity-pool.js";
 import { normalizeThemes } from "./surprise/themes.js";
 import { normalizeSurpriseRecord } from "./surprise/surprise.js";
+import { normalizeCalendarSettings } from "./calendar/free-from-busy.js";
+
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+const strings = (v, max) => (Array.isArray(v) ? [...new Set(v.filter(x => typeof x === "string" && x))].slice(0, max) : []);
+
+/**
+ * A timetable's Google Calendar link (design/calendar.md). The sign-in token is never stored: it lives
+ * in memory only. A plan is either drawn by hand ("manual") or read from Google ("google"), never mixed;
+ * the drawn gaps stay in gapsByDay either way, so switching back loses nothing.
+ * - busyCalendarIds: the calendars that count as busy;
+ * - appCalendarId: the "Easy Timetable" calendar the app writes to;
+ * - settings: normalizeCalendarSettings() (day window, weekends, shortest gap, room around events);
+ * - writtenIds: event ids we wrote and haven't removed ourselves, for ownerChanges();
+ * - account: the Google account's name for the header chip (its primary calendar id);
+ * - lastRead: the plan week's busy times as last read, so the plan shows offline and after a reload;
+ * - frozen: the free time a week was written with, so a later change in Google never reshuffles it (§6);
+ * - manualChosen: the person chose to draw by hand (otherwise an empty plan offers Google first).
+ */
+export function normalizeCalendarLink(raw, { hasGaps = false } = {}) {
+  const c = raw && typeof raw === "object" ? raw : {};
+  const lastRead =
+    c.lastRead && ISO_DAY.test(c.lastRead.mondayISO ?? "") && Array.isArray(c.lastRead.busy)
+      ? {
+          mondayISO: c.lastRead.mondayISO,
+          at: typeof c.lastRead.at === "string" ? c.lastRead.at : null,
+          busy: c.lastRead.busy
+            .filter(b => Number.isFinite(b?.startMs) && Number.isFinite(b?.endMs) && b.endMs > b.startMs)
+            .map(b => ({ startMs: b.startMs, endMs: b.endMs })),
+        }
+      : null;
+  const frozen =
+    c.frozen && ISO_DAY.test(c.frozen.mondayISO ?? "") && Array.isArray(c.frozen.gapsByDay) && c.frozen.gapsByDay.length === 7
+      ? { mondayISO: c.frozen.mondayISO, gapsByDay: c.frozen.gapsByDay.map(d => (Array.isArray(d) ? d : [])) }
+      : null;
+  return {
+    source: c.source === "google" ? "google" : "manual",
+    busyCalendarIds: strings(c.busyCalendarIds, 50),
+    appCalendarId: typeof c.appCalendarId === "string" && c.appCalendarId ? c.appCalendarId : null,
+    settings: normalizeCalendarSettings(c.settings),
+    writtenIds: strings(c.writtenIds, 5000),
+    account: typeof c.account === "string" && c.account ? c.account : null,
+    lastRead,
+    frozen,
+    manualChosen: c.manualChosen === true || hasGaps,
+  };
+}
 
 const APP_VERSION = 3;
 
@@ -114,6 +160,7 @@ function defaultProfile() {
     surprisesByDay: {},
     themes: { days: {}, weeks: {} },
     taskModelNote: false,
+    calendar: normalizeCalendarLink(null),
   };
 }
 
@@ -169,6 +216,7 @@ function sanitizeProfile(p) {
     // remembers to show "Tasks now use a weekly amount. Check yours →" until it's dismissed.
     tasks: migrated.tasks,
     taskModelNote: p?.taskModelNote === true || migrated.changed,
+    calendar: normalizeCalendarLink(p?.calendar, { hasGaps: gapsByDay.some(d => d.length) }),
     activeStep: Number(p?.activeStep) || 1,
     generationStyle: p?.generationStyle || "balanced",
     keepBuffer: p?.keepBuffer !== false,
@@ -247,6 +295,8 @@ export function addProfile(app, name) {
     gapsByDay: base.gapsByDay.map((day) => day.map((g) => ({ ...g, id: g.id }))),
     tasks: base.tasks.map((t) => ({ ...t, id: t.id })),
     taskModelNote: false,
+    // A new plan shares the Google link and settings, but writes its own events and reads its own weeks.
+    calendar: { ...base.calendar, writtenIds: [], lastRead: null, frozen: null },
     activityPool: base.activityPool.map((a) => ({ ...a, tags: [...a.tags] })),
     surprisesByDay: {}, // a new timetable draws its own surprises
   });
